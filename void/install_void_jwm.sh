@@ -66,7 +66,7 @@ check_tools()
 
 expected_hash()
 {
-    awk -v file="$IMAGE_NAME" '$2 == file { print $1; exit }' "$CHECKSUMS"
+    awk -v file="$IMAGE_NAME" '$0 ~ "\(" file "\)" { print $NF; exit }' "$CHECKSUMS"
 }
 
 download_installer()
