@@ -1,12 +1,12 @@
 #!/bin/sh
 #
 # Alpine Linux JWM Cloud VM for FreeBSD bhyve
-# Usage: doas ./install_alpine_jwm.sh create|reset-password|start|stop|restart|status
+# Usage: doas ./install_alpine_jwm.sh create|recreate|reset-password|start|stop|restart|status
 #
 # Uses the official Alpine Linux cloud-init QCOW2 image.
 # bhyve fbuf exposes the guest framebuffer over VNC. LPC provides legacy
 # keyboard input; xHCI tablet provides synchronized VNC mouse input.
-# The downloaded image is SHA512-verified. Existing image/disk files are reused.
+# The downloaded image is SHA512-verified. "recreate" backs up and replaces the guest disk.
 #
 
 set -eu
@@ -23,6 +23,10 @@ VNC_PORT="5900"
 VNC_WIDTH="1280"
 VNC_HEIGHT="800"
 LOGIN_USER="vcore"
+
+# The package installer must sit next to this VM installer on FreeBSD.
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PACKAGE_SCRIPT="$SCRIPT_DIR/install_alpine_packages.sh"
 
 ALPINE_VERSION="3.25.0"
 BASE_URL="https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/cloud"
@@ -190,15 +194,6 @@ prepare_uefi()
 
 make_cloud_init()
 {
-    # Kept compatible with the original VM setup. Change this password after
-    # the first login; SSH public-key authentication is preferable.
-    VM_PASSWORD="639639"
-    PASSWORD_HASH="$(printf '%s' "$VM_PASSWORD" | openssl passwd -6 -stdin)"
-    unset VM_PASSWORD
-
-    printf "SSH public key (leave empty to skip): "
-    IFS= read -r SSH_KEY
-
     cat > "$USER_DATA" <<EOF
 #cloud-config
 hostname: $VM_NAME
@@ -206,27 +201,15 @@ manage_etc_hosts: true
 
 users:
   - default
-  - name: $LOGIN_USER
-    gecos: Alpine Linux User
-    groups: [wheel, audio, video, input, disk]
-    shell: /bin/ash
-    sudo: ALL=(ALL) NOPASSWD:ALL
-    lock_passwd: false
-    passwd: '$PASSWORD_HASH'
 EOF
-
-    if [ -n "$SSH_KEY" ]; then
-        cat >> "$USER_DATA" <<EOF
-    ssh_authorized_keys:
-      - $SSH_KEY
-EOF
-    fi
 
     cat >> "$USER_DATA" <<'EOF'
 
+# Must be a top-level cloud-init key.
+ssh_pwauth: true
+
 chpasswd:
   expire: false
-ssh_pwauth: true
 
 write_files:
   - path: /etc/apk/repositories
@@ -235,11 +218,20 @@ write_files:
     content: |
       https://dl-cdn.alpinelinux.org/alpine/latest-stable/main
       https://dl-cdn.alpinelinux.org/alpine/latest-stable/community
-
+  - path: /home/vcore/install_alpine_packages.sh
+    owner: root:root
+    permissions: '0644'
+    encoding: b64
+    content: |
+      __PACKAGE_SCRIPT_BASE64__
 runcmd:
-  # Create/configure the account before package installation.
+  # Original, simple Alpine SSH setup: create the user with adduser,
+  # set its password with chpasswd, install OpenSSH and enable the OpenRC service.
   - |
     set -eu
+    exec >> /var/log/alpine-ssh-setup.log 2>&1
+    trap 'rc=$?; echo "SSH setup failed at line $LINENO (exit $rc)"' EXIT
+    echo "===== SSH setup started: $(date) ====="
     if ! id vcore >/dev/null 2>&1; then
       adduser -D -s /bin/ash vcore
     fi
@@ -247,26 +239,50 @@ runcmd:
       addgroup vcore "$group" 2>/dev/null || true
     done
     printf '%s\n' 'vcore:639639' | chpasswd
+    if command -v usermod >/dev/null 2>&1; then
+      usermod -s /bin/ash vcore || true
+    fi
+    passwd -u vcore || true
     install -d -m 0750 /etc/sudoers.d
     printf '%s\n' 'vcore ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-vcore
     chmod 0440 /etc/sudoers.d/10-vcore
+    install -d -m 0750 -o vcore -g vcore /home/vcore
+    if [ -f /home/vcore/install_alpine_packages.sh ]; then
+      chown vcore:vcore /home/vcore/install_alpine_packages.sh
+      chmod 0755 /home/vcore/install_alpine_packages.sh
+    fi
     passwd -l root || true
 
-  # Configure SSH for password/key login and enable it using OpenRC.
-  - |
-    set -eu
-    if ! grep -q '^[[:space:]]*PasswordAuthentication' /etc/ssh/sshd_config; then
-      printf '\nPasswordAuthentication yes\n' >> /etc/ssh/sshd_config
-    else
-      sed -i 's/^[[:space:]]*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
-    fi
-    if ! grep -q '^[[:space:]]*KbdInteractiveAuthentication' /etc/ssh/sshd_config; then
-      printf 'KbdInteractiveAuthentication yes\n' >> /etc/ssh/sshd_config
-    fi
+    apk add --no-cache openssh
     ssh-keygen -A
-    sshd -t
+
+    # Use an explicit, minimal SSH policy. The base cloud image may include
+    # Match/Include rules that disable password login for this account; merely
+    # prepending one directive is not sufficient in that case.
+        cat > /etc/ssh/sshd_config <<'SSHD_EOF'
+    Port 22
+    AddressFamily any
+    ListenAddress 0.0.0.0
+    HostKey /etc/ssh/ssh_host_ed25519_key
+    HostKey /etc/ssh/ssh_host_rsa_key
+    PubkeyAuthentication yes
+    PasswordAuthentication yes
+    KbdInteractiveAuthentication no
+    PermitEmptyPasswords no
+    PermitRootLogin no
+    UseDNS no
+    AllowUsers vcore
+    SSHD_EOF
     rc-update add sshd default
+    sshd -t -f /etc/ssh/sshd_config
+    EFFECTIVE_SSH="$(sshd -T -f /etc/ssh/sshd_config -C user=vcore,host=localhost,addr=127.0.0.1)"
+    printf '%s\n' "$EFFECTIVE_SSH" | grep -q '^passwordauthentication yes$'
+    printf '%s\n' "$EFFECTIVE_SSH" | grep -q '^kbdinteractiveauthentication no$'
+    echo "Effective SSH authentication settings:"
+    printf '%s\n' "$EFFECTIVE_SSH" | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|allowusers) '
     rc-service sshd restart || rc-service sshd start
+    rc-service sshd status
+    echo "===== SSH setup completed: $(date) ====="
 
   # Install and update the Alpine desktop environment.
   - |
@@ -276,39 +292,37 @@ runcmd:
     apk upgrade
 
     echo "========== ALPINE LINUX: INSTALL PACKAGES =========="
-    apk add --no-cache \
-      jwm \
-      xorg-server \
-      xinit \
-      xrandr \
-      xsetroot \
-      xf86-input-libinput \
-      xf86-video-vesa \
-      mesa \
-      git \
-      curl \
-      firefox \
-      mousepad \
-      mc \
-      pcmanfm \
-      qemu-system-x86 \
-      qemu-img \
-      jgmenu \
-      alacritty \
-      sudo \
-      openssh \
-      pipewire \
-      wireplumber \
-      pipewire-pulse \
-      pavucontrol \
-      file-roller \
-      screen
-
-    # Optional packages are installed separately so one unavailable package
-    # does not prevent the core desktop from being installed.
-    for package in firefox-langpack-ru qt6-qtwebengine; do
-      apk add --no-cache "$package" || echo "Optional package unavailable: $package"
+    # Install packages one by one: a missing package must not abort the
+    # remaining desktop setup. Keep a report of anything unavailable.
+    FAILED_PACKAGES=""
+    for package in \
+      jwm xorg-server xinit xrandr xsetroot \
+      xf86-input-libinput xf86-video-vesa mesa \
+      git curl firefox mousepad mc pcmanfm \
+      qemu-system-x86_64 qemu-img jgmenu alacritty sudo openssh \
+      pipewire wireplumber pipewire-pulse pavucontrol file-roller screen \
+      firefox-langpack-ru qt6-qtwebengine
+    do
+      echo "Installing package: $package"
+      if apk add --no-cache "$package"; then
+        echo "Installed: $package"
+      else
+        echo "PACKAGE INSTALL FAILED: $package"
+        FAILED_PACKAGES="$FAILED_PACKAGES $package"
+      fi
     done
+    if [ -n "$FAILED_PACKAGES" ]; then
+      echo "Packages not installed:$FAILED_PACKAGES"
+    else
+      echo "All requested packages installed."
+    fi
+
+    # Validate SSH after package updates. Keep the custom config created above.
+    sshd -t -f /etc/ssh/sshd_config
+    EFFECTIVE_SSH="$(sshd -T -f /etc/ssh/sshd_config -C user=vcore,host=localhost,addr=127.0.0.1)"
+    printf '%s\n' "$EFFECTIVE_SSH" | grep -q '^passwordauthentication yes$'
+    rc-update add sshd default
+    rc-service sshd restart || rc-service sshd start
 
     echo "========== ALPINE NETWORK CONFIGURATION =========="
     # Discover the actual virtio NIC name; it may be eth0 or enp0s1.
@@ -319,13 +333,13 @@ runcmd:
       exit 1
     fi
     mkdir -p /etc/network
-    cat > /etc/network/interfaces <<NETEOF
-auto lo
-iface lo inet loopback
-
-auto $NET_IF
-iface $NET_IF inet dhcp
-NETEOF
+        cat > /etc/network/interfaces <<NETEOF
+    auto lo
+    iface lo inet loopback
+    
+    auto $NET_IF
+    iface $NET_IF inet dhcp
+    NETEOF
     rc-update add networking boot
     rc-service networking restart || rc-service networking start
     echo "Configured DHCP on interface: $NET_IF"
@@ -345,6 +359,23 @@ NETEOF
     echo "Password: 639639"
     echo "Cloud-init log: /var/log/cloud-init.log"
 EOF
+
+    # Insert the adjacent package installer as base64 within the existing
+    # write_files list (one YAML key only; no indentation/quoting ambiguity).
+    [ -r "$PACKAGE_SCRIPT" ] || die "Package installer not found beside this script: $PACKAGE_SCRIPT"
+    PACKAGE_B64="$VM_DIR/package-installer.$$.b64"
+    USER_DATA_TMP="$USER_DATA.tmp"
+    base64 < "$PACKAGE_SCRIPT" > "$PACKAGE_B64"
+    awk -v b64file="$PACKAGE_B64" '
+      $0 == "      __PACKAGE_SCRIPT_BASE64__" {
+        while ((getline line < b64file) > 0) print "      " line
+        close(b64file)
+        next
+      }
+      { print }
+    ' "$USER_DATA" > "$USER_DATA_TMP"
+    mv -f "$USER_DATA_TMP" "$USER_DATA"
+    rm -f "$PACKAGE_B64"
 
     cat > "$META_DATA" <<EOF
 instance-id: ${VM_NAME}-$(date +%Y%m%d%H%M%S)
@@ -388,17 +419,17 @@ create_vm()
         make_cloud_init
     else
         echo "Existing cloud-init ISO found: $SEED_ISO"
-        printf "Recreate cloud-init data (updates password/packages)? [y/N] "
+        printf "Recreate cloud-init data (recommended; applies SSH/password/package fixes)? [Y/n] "
         IFS= read -r answer
         case "$answer" in
-            y|Y|yes|YES)
-                make_cloud_init
-                ;;
-            *)
+            n|N|no|NO)
                 [ -s "$USER_DATA" ] || die "Missing $USER_DATA; cannot rebuild cloud-init ISO safely."
                 [ -s "$META_DATA" ] || die "Missing $META_DATA; cannot rebuild cloud-init ISO safely."
                 write_network_config
                 build_seed_iso
+                ;;
+            *)
+                make_cloud_init
                 ;;
         esac
     fi
@@ -415,37 +446,51 @@ reset_password_seed()
     fi
 
     mkdir -p "$VM_DIR"
-    cat > "$USER_DATA" <<'EOF'
-#cloud-config
-hostname: alpine-jwm
-ssh_pwauth: true
-runcmd:
-  - |
-    set -eu
-    if ! id vcore >/dev/null 2>&1; then
-      adduser -D -s /bin/ash vcore
-    fi
-    for group in wheel audio video input disk; do
-      addgroup vcore "$group" 2>/dev/null || true
-    done
-    printf '%s\n' 'vcore:639639' | chpasswd
-    install -d -m 0750 /etc/sudoers.d
-    printf '%s\n' 'vcore ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-vcore
-    chmod 0440 /etc/sudoers.d/10-vcore
-    passwd -l root || true
-    ssh-keygen -A
-    rc-update add sshd default
-    sshd -t
-    rc-service sshd restart || rc-service sshd start
-EOF
+    # Rebuild the FULL cloud-init configuration, not a password-only seed.
+    # A new instance-id makes cloud-init run the complete setup on next boot.
+    make_cloud_init
+    echo "FULL cloud-init seed recreated (user, password, SSH, packages, network and desktop)."
+    echo "Start the VM with: doas $0 start"
+}
 
-    cat > "$META_DATA" <<EOF
-instance-id: ${VM_NAME}-password-recovery-$(date +%Y%m%d%H%M%S)
-local-hostname: $VM_NAME
-EOF
-    write_network_config
-    build_seed_iso
-    echo "Recovery cloud-init ISO created. Start the VM with: doas $0 start"
+
+recreate_vm()
+{
+    # Destructive to the active guest disk, but preserve a timestamped backup.
+    # The base downloaded cloud image is retained and SHA512-verified.
+    printf "This will replace the guest disk. A backup will be kept. Continue? [y/N] "
+    IFS= read -r answer
+    case "$answer" in
+        y|Y|yes|YES) ;;
+        *) echo "Recreation cancelled; existing VM files were not changed."; return 0 ;;
+    esac
+
+    if vm_running; then
+        echo "Stopping running VM before recreation..."
+        stop_vm
+    fi
+
+    mkdir -p "$VM_DIR"
+    BACKUP_DIR="$VM_DIR/backup-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$BACKUP_DIR"
+
+    for file in "$DISK_FILE" "$UEFI_VARS" "$SEED_ISO" "$USER_DATA" "$META_DATA" "$NETWORK_CONFIG"; do
+        if [ -s "$file" ]; then
+            echo "Backing up $(basename "$file")..."
+            cp -p "$file" "$BACKUP_DIR/"
+        fi
+    done
+
+    echo "Backup saved in: $BACKUP_DIR"
+    echo "Removing old guest disk and per-VM firmware/seed state..."
+    rm -f "$DISK_FILE" "$UEFI_VARS" "$SEED_ISO" "$USER_DATA" "$META_DATA" "$NETWORK_CONFIG"
+
+    # Build a completely new guest disk from the verified official cloud image.
+    create_vm
+    echo
+    echo "Fresh Alpine VM has been prepared."
+    echo "Old disk and configuration backups remain in: $BACKUP_DIR"
+    echo "Start it with: doas $0 start"
 }
 
 setup_network()
@@ -541,7 +586,7 @@ status_vm()
 
 usage()
 {
-    echo "Usage: doas $0 {create|reset-password|start|stop|restart|status}"
+    echo "Usage: doas $0 {create|recreate|reset-password|start|stop|restart|status}"
 }
 
 main()
@@ -551,7 +596,13 @@ main()
 
     command="${1:-}"
     case "$command" in
+        create|recreate|reset-password)
+            [ -r "$PACKAGE_SCRIPT" ] || die "Place install_alpine_packages.sh in the same directory as $0. Expected: $PACKAGE_SCRIPT"
+            ;;
+    esac
+    case "$command" in
         create)         create_vm ;;
+        recreate)       recreate_vm ;;
         reset-password) reset_password_seed ;;
         start)          start_vm ;;
         stop)           stop_vm ;;
