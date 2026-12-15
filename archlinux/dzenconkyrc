@@ -5,10 +5,8 @@ update_interval 2
 total_run_times 0
 use_spacer none
 
-TEXT
-tHDD:${color}${execi 30 sudo smartctl -A /dev/sda | awk '/Temperature_Celsius/ {print $10; exit} /Temperature: / {print $2; exit}'} \
-tGPU:${color}${execi 30 nvidia-settings -tq "[gpu:0]/GPUCoreTemp"} \
-tCPU:${color}${execi 30 sensors | awk '/Package id 0:/ {gsub(/[+°C]/,"",$4); print $4; exit} /Tctl:|Tdie:/ {gsub(/[+°C]/,"",$2); print $2; exit}'}    \
-fGHz:${color}$freq_g GHz      cpu1:${cpu cpu0}%   cpu2:${cpu cpu1}%    \
-${top name 1}${top cpu 1}                    \
- ^fg(\)${execi 2 findmnt -rn | grep ubuntu}
+tHDD:${color}${execi 2 awk -F= '$1=="hdd_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
+tGPU:${color}${execi 2 awk -F= '$1=="gpu_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
+tCPU:${color}${execi 2 awk -F= '$1=="cpu_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
+fGHz:${color}${execi 2 awk -F= '$1=="cpu_freq"{printf "%.2f", $2/1000}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics} GHz \
+cpu1:${cpu cpu0}% cpu2:${cpu cpu1}%
