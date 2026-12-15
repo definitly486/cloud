@@ -270,6 +270,22 @@ runcmd:
     export NEEDRESTART_MODE=a
 
     echo
+    echo "========== UBUNTU: НАСТРОЙКА РОССИЙСКОГО ЗЕРКАЛА APT =========="
+    if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+      cp -a /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.bak
+    fi
+    cat > /etc/apt/sources.list.d/ubuntu.sources <<'APT_SOURCES'
+Types: deb
+URIs: https://mirror.yandex.ru/ubuntu/
+Suites: noble noble-updates noble-backports noble-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+APT_SOURCES
+    if [ -f /etc/apt/sources.list ]; then
+      : > /etc/apt/sources.list
+    fi
+
+    echo
     echo "========== UBUNTU: ОБНОВЛЕНИЕ СПИСКА ПАКЕТОВ =========="
     apt-get update
 
