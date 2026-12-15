@@ -79,12 +79,28 @@ for package in \
     git curl firefox mousepad mc pcmanfm openbox \
     qemu-system-x86 qemu-img \
     jgmenu alacritty sudo openssh \
-    pipewire wireplumber pipewire-pulse pavucontrol \
+    pipewire wireplumber pipewire-pulse pavucontrol mesa-dri-gallium mesa-gl \
     file-roller screen \
     firefox-langpack-ru qt6-qtwebengine
 do
     install_one "$package"
 done
+
+echo
+echo "========== JWM session configuration =========="
+# Create a default X session for startx. Preserve an existing user configuration.
+if [ ! -f "$HOME_DIR/.xinitrc" ]; then
+    cat > "$HOME_DIR/.xinitrc" <<'XINITRC'
+#!/bin/sh
+xsetroot -solid '#202020' 2>/dev/null || true
+exec jwm
+XINITRC
+    echo "Created: $HOME_DIR/.xinitrc"
+else
+    echo "Preserving existing: $HOME_DIR/.xinitrc"
+fi
+chmod 0755 "$HOME_DIR/.xinitrc"
+chown "$LOGIN_USER" "$HOME_DIR/.xinitrc" 2>/dev/null || true
 
 echo
 echo "========== OpenRC services =========="
