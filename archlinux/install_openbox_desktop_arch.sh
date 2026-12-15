@@ -129,7 +129,8 @@ cat > "$NEW_XINITRC" <<'XINITRC'
 if command -v dbus-run-session >/dev/null 2>&1; then
     exec dbus-run-session -- openbox-session
 fi
-
+tint2 &
+exec setxkbmap -layout us,ru -option "grp:alt_shift_toggle,grp_led:scroll" -variant ",winkeys" &
 exec openbox-session
 XINITRC
 
