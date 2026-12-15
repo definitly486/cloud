@@ -6,9 +6,9 @@ total_run_times 0
 use_spacer none
 
 TEXT
-tHDD:${color}${execi 30  doas smartctl -a /dev/ada0 | grep Temp | awk -F " " '{print $10}' | awk 'NR == 1'} \
+tHDD:${color}${execi 30 sudo smartctl -A /dev/sda | awk '/Temperature_Celsius/ {print $10; exit} /Temperature: / {print $2; exit}'} \
 tGPU:${color}${execi 30 nvidia-settings -tq "[gpu:0]/GPUCoreTemp"} \
-tCPU:${color}${execi 30 sysctl -n dev.cpu.0.temperature | cut -c 1-2}    \
+tCPU:${color}${execi 30 sensors | awk '/Package id 0:/ {gsub(/[+°C]/,"",$4); print $4; exit} /Tctl:|Tdie:/ {gsub(/[+°C]/,"",$2); print $2; exit}'}    \
 fGHz:${color}$freq_g GHz      cpu1:${cpu cpu0}%   cpu2:${cpu cpu1}%    \
 ${top name 1}${top cpu 1}                    \
- ^fg(\)${execi 2  mount |  grep ubuntu}
+ ^fg(\)${execi 2 findmnt -rn | grep ubuntu}
