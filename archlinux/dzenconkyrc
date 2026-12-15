@@ -1,12 +1,18 @@
-out_to_console yes
-gap_y -540
-out_to_x no
-update_interval 2
-total_run_times 0
-use_spacer none
 
+conky.config = {
+    output_backend = 'console',
+    update_interval = 2,
+    total_run_times = 0,
+    use_spacer = 'none',
+};
+
+conky.text = [[
 tHDD:${color}${execi 2 awk -F= '$1=="hdd_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
 tGPU:${color}${execi 2 awk -F= '$1=="gpu_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
 tCPU:${color}${execi 2 awk -F= '$1=="cpu_temp"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}°C \
 fGHz:${color}${execi 2 awk -F= '$1=="cpu_freq"{printf "%.2f", $2/1000}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics} GHz \
-cpu1:${cpu cpu0}% cpu2:${cpu cpu1}%
+cpu1:${cpu cpu0}% cpu2:${cpu cpu1}% \
+${top name 1}${top cpu 1}% \
+^fg(\)${execi 2 awk -F= '$1=="ubuntu_mount"{print $2}' /mnt/hostmetrics/var/run/bhyve-metrics/metrics}
+]]
+
