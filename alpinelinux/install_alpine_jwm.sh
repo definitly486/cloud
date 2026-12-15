@@ -27,6 +27,7 @@ LOGIN_USER="vcore"
 # The package installer must sit next to this VM installer on FreeBSD.
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PACKAGE_SCRIPT="$SCRIPT_DIR/install_alpine_packages.sh"
+OPENBOX_SCRIPT="$SCRIPT_DIR/install_openbox_desktop.sh"
 
 ALPINE_VERSION="3.25.0"
 BASE_URL="https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/cloud"
@@ -224,6 +225,12 @@ write_files:
     encoding: b64
     content: |
       __PACKAGE_SCRIPT_BASE64__
+  - path: /home/vcore/install_openbox_desktop.sh
+    owner: root:root
+    permissions: '0644'
+    encoding: b64
+    content: |
+      __OPENBOX_SCRIPT_BASE64__
 runcmd:
   # Original, simple Alpine SSH setup: create the user with adduser,
   # set its password with chpasswd, install OpenSSH and enable the OpenRC service.
@@ -250,6 +257,10 @@ runcmd:
     if [ -f /home/vcore/install_alpine_packages.sh ]; then
       chown vcore:vcore /home/vcore/install_alpine_packages.sh
       chmod 0755 /home/vcore/install_alpine_packages.sh
+    fi
+    if [ -f /home/vcore/install_openbox_desktop.sh ]; then
+      chown vcore:vcore /home/vcore/install_openbox_desktop.sh
+      chmod 0755 /home/vcore/install_openbox_desktop.sh
     fi
     passwd -l root || true
 
@@ -363,19 +374,27 @@ EOF
     # Insert the adjacent package installer as base64 within the existing
     # write_files list (one YAML key only; no indentation/quoting ambiguity).
     [ -r "$PACKAGE_SCRIPT" ] || die "Package installer not found beside this script: $PACKAGE_SCRIPT"
+    [ -r "$OPENBOX_SCRIPT" ] || die "Openbox installer not found beside this script: $OPENBOX_SCRIPT"
     PACKAGE_B64="$VM_DIR/package-installer.$$.b64"
+    OPENBOX_B64="$VM_DIR/openbox-installer.$$.b64"
     USER_DATA_TMP="$USER_DATA.tmp"
     base64 < "$PACKAGE_SCRIPT" > "$PACKAGE_B64"
-    awk -v b64file="$PACKAGE_B64" '
+    base64 < "$OPENBOX_SCRIPT" > "$OPENBOX_B64"
+    awk -v package_b64file="$PACKAGE_B64" -v openbox_b64file="$OPENBOX_B64" '
       $0 == "      __PACKAGE_SCRIPT_BASE64__" {
-        while ((getline line < b64file) > 0) print "      " line
-        close(b64file)
+        while ((getline line < package_b64file) > 0) print "      " line
+        close(package_b64file)
+        next
+      }
+      $0 == "      __OPENBOX_SCRIPT_BASE64__" {
+        while ((getline line < openbox_b64file) > 0) print "      " line
+        close(openbox_b64file)
         next
       }
       { print }
     ' "$USER_DATA" > "$USER_DATA_TMP"
     mv -f "$USER_DATA_TMP" "$USER_DATA"
-    rm -f "$PACKAGE_B64"
+    rm -f "$PACKAGE_B64" "$OPENBOX_B64"
 
     cat > "$META_DATA" <<EOF
 instance-id: ${VM_NAME}-$(date +%Y%m%d%H%M%S)
@@ -598,6 +617,7 @@ main()
     case "$command" in
         create|recreate|reset-password)
             [ -r "$PACKAGE_SCRIPT" ] || die "Place install_alpine_packages.sh in the same directory as $0. Expected: $PACKAGE_SCRIPT"
+            [ -r "$OPENBOX_SCRIPT" ] || die "Place install_openbox_desktop.sh in the same directory as $0. Expected: $OPENBOX_SCRIPT"
             ;;
     esac
     case "$command" in
