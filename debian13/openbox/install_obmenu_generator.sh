@@ -1,4 +1,4 @@
-```bash
+
 #!/bin/bash
 
 set -e
@@ -20,12 +20,17 @@ apt-get update
 apt-get install -y \
     git \
     perl \
+    cpanminus \
+    build-essential \
     libgtk3-perl \
     libfile-desktopentry-perl \
     libfile-basedir-perl \
     liblist-moreutils-perl \
     openbox \
     x11-utils
+
+echo "Установка Perl-модулей, отсутствующих в Debian 13..."
+cpanm --notest Linux::DesktopFiles Data::Dump
 
 echo "[2/4] Загрузка obmenu-generator..."
 
@@ -58,4 +63,3 @@ echo "obmenu-generator -p"
 
 echo "Для создания динамического меню:"
 echo "obmenu-generator -i"
-```
