@@ -133,7 +133,10 @@ fi
 if [ -d /home/vcore ]; then
     if cat > /home/vcore/.xinitrc <<'EOF'
 #!/bin/sh
-exec jwm
+exec setxkbmap -layout us,ru -option "grp:alt_shift_toggle,grp_led:scroll" -variant ",winkeys" &
+dzenconky &
+tint2 &
+exec openbox-session
 EOF
     then
         run_plain "Назначение владельца .xinitrc" chown vcore:vcore /home/vcore/.xinitrc
