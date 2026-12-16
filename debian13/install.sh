@@ -97,6 +97,9 @@ else
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2
 fi
 
+
+usermod -aG audio vcore
+
 # Настройка сети.
 run_plain "Создание каталога netplan" mkdir -p /etc/netplan
 
