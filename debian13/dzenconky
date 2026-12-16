@@ -1,0 +1,5 @@
+#!/bin/sh
+fg="white"
+bg="black"
+fn="-*-terminus-medium-r-*-*-14-*-*-*-*-*-*-*"
+conky -d -c ~/.dzenconkyrc | dzen2 -h 15   -fg $fg -bg $bg   -fn  $fn
