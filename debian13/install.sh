@@ -87,7 +87,7 @@ if command -v timeout >/dev/null 2>&1; then
         pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
         sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-        feh conky-all
+        feh conky-all xxkb
 else
     log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; apt запускается без ограничения времени"
     run_plain "Обновление индексов apt" apt-get -o Acquire::Retries=2 update
@@ -96,7 +96,7 @@ else
         pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
         sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-        feh conky-all
+        feh conky-all xxkb
 fi
 
 
