@@ -1,0 +1,10 @@
+XXkb.mainwindow.enable: yes
+XXkb.mainwindow.appicon: no
+XXkb.mainwindow.type: tray
+XXkb.mainwindow.in_tray: KDE2
+XXkb.mainwindow.geometry: 15x15+0+0
+XXkb.mainwindow.image.1: en15.xpm
+XXkb.mainwindow.image.2: ru15.xpm
+XXkb.mainwindow.image.3: su15.xpm
+XXkb.mainwindow.image.4: ua15.xpm
+XXkb.button.enable: no
