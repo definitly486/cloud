@@ -1,8 +1,14 @@
 #!/bin/sh
-
+mkdir -p $HOME/.config
 cp -R openbox $HOME/.config
 cp -R tint2 $HOME/.config
 cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
+cp xxkbrc  $HOME/.xxkbrc
+cp zshrc   $HOME/.zshrc
 sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
+chsh -s "$(which zsh)"
+sudo timedatectl set-timezone Europe/Moscow
+curl -fL -o "$HOME/kodigui-linux-x86_64.tar.gz" "https://github.com/definitly486/KodiGui/releases/download/v1.0.3/kodigui-linux-x86_64.tar.gz"
+tar -xzf "$HOME/kodigui-linux-x86_64.tar.gz" -C "$HOME"
