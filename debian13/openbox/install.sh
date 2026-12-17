@@ -4,5 +4,6 @@ cp -R openbox $HOME/.config
 cp -R tint2 $HOME/.config
 cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
+cp xxkbrc  $HOME/.xxkbrc
 sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
