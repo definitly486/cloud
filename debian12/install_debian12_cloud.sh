@@ -541,9 +541,30 @@ status_vm()
     [ ! -s "$SEED_ISO" ] || echo "Seed:  $SEED_ISO"
 }
 
+delete_vm()
+{
+    echo "Удаление файлов виртуальной машины из $VM_DIR..."
+
+    if vm_running; then
+        stop_vm
+    fi
+
+    rm -f \
+        "$UEFI_VARS" \
+        "$VM_DIR/meta-data" \
+        "$LOGFILE" \
+        "$NETWORK_CONFIG" \
+        "$MANIFEST" \
+        "$SEED_ISO" \
+        "$USER_DATA" \
+        "$DISK_FILE"
+
+    echo "Файлы виртуальной машины удалены."
+}
+
 usage()
 {
-    echo "Usage: doas $0 {create|start|stop|restart|status}"
+    echo "Usage: doas $0 {create|start|stop|restart|status|delete}"
 }
 
 main()
@@ -558,6 +579,7 @@ main()
         stop)    stop_vm ;;
         restart) stop_vm; start_vm ;;
         status)  status_vm ;;
+        delete)  delete_vm ;;
         *)       usage; exit 2 ;;
     esac
 }
