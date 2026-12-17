@@ -1,5 +1,5 @@
 #!/bin/sh
-
+mkdir -p $HOME/.config
 cp -R openbox $HOME/.config
 cp -R tint2 $HOME/.config
 cp dzenconkyrc $HOME/.dzenconkyrc
