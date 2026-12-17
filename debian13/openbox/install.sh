@@ -8,3 +8,5 @@ cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
 sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
+chsh -s "$(which zsh)"
+sudo timedatectl set-timezone Europe/Moscow
