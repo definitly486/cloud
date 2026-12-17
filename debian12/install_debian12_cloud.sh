@@ -287,6 +287,21 @@ EOF
 EOF
     fi
 
+    # Передаём run_deb в гостевую систему через cloud-init.
+    # Файл окажется в домашнем каталоге пользователя $LOGIN_USER.
+    SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    RUN_DEB_FILE="$SCRIPT_DIR/run_deb"
+    [ -f "$RUN_DEB_FILE" ] || die "run_deb not found next to installer: $RUN_DEB_FILE"
+
+    cat >> "$USER_DATA" <<EOF
+write_files:
+  - path: /home/$LOGIN_USER/run_deb
+    owner: $LOGIN_USER:$LOGIN_USER
+    permissions: '0755'
+    content: |
+EOF
+    sed 's/^/      /' "$RUN_DEB_FILE" >> "$USER_DATA"
+
     cat >> "$USER_DATA" <<'EOF'
 chpasswd:
   expire: false
@@ -487,6 +502,8 @@ start_vm()
         -s 1,virtio-net,"$TAP" \
         -s 2,virtio-blk,"$DISK_FILE" \
         -s 3,ahci-cd,"$SEED_ISO" \
+         -s 29,fbuf,tcp=0.0.0.0:5900,w=1024,h=768 \
+        -s 30,xhci,tablet \
         -l bootrom,"$UEFI_CODE","$UEFI_VARS" \
         -l com1,stdio \
         "$VM_NAME"
