@@ -1,6 +1,6 @@
 #!/bin/sh
 
-URL="https://github.com/definitly486/debian/archive/main.tar.gz"
+URL="https://github.com/definitly486/cloud/archive/main.tar.gz"
 ARCHIVE="main.tar.gz"
 
 echo "===== Скачивание репозитория ====="
