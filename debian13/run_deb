@@ -23,7 +23,7 @@ echo "===== Распаковка ====="
 
 tar -xf "$ARCHIVE" || exit 1
 
-cd cloud-main || exit 1
+cd cloud-main/debian13 || exit 1
 
 echo "===== Запуск установки ====="
 
