@@ -287,21 +287,6 @@ EOF
 EOF
     fi
 
-    # Передаём run_deb в гостевую систему через cloud-init.
-    # Файл окажется в домашнем каталоге пользователя $LOGIN_USER.
-    SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-    RUN_DEB_FILE="$SCRIPT_DIR/run_deb"
-    [ -f "$RUN_DEB_FILE" ] || die "run_deb not found next to installer: $RUN_DEB_FILE"
-
-    cat >> "$USER_DATA" <<EOF
-write_files:
-  - path: /home/$LOGIN_USER/run_deb
-    owner: $LOGIN_USER:$LOGIN_USER
-    permissions: '0755'
-    content: |
-EOF
-    sed 's/^/      /' "$RUN_DEB_FILE" >> "$USER_DATA"
-
     cat >> "$USER_DATA" <<'EOF'
 chpasswd:
   expire: false
@@ -354,6 +339,11 @@ EOF
         echo "ОШИБКА: установка пакетов"
         exit 1
     fi
+
+    echo "========== КОПИРОВАНИЕ run_deb =========="
+    printf '%s' 'IyEvYmluL3NoCgpVUkw9Imh0dHBzOi8vZ2l0aHViLmNvbS9kZWZpbml0bHk0ODYvY2xvdWQvYXJjaGl2ZS9tYWluLnRhci5neiIKQVJDSElWRT0ibWFpbi50YXIuZ3oiCgplY2hvICI9PT09PSDQodC60LDRh9C40LLQsNC90LjQtSDRgNC10L/QvtC30LjRgtC+0YDQuNGPID09PT09IgoKaWYgY29tbWFuZCAtdiB3Z2V0ID4vZGV2L251bGwgMj4mMTsgdGhlbgogICAgd2dldCAtTyAiJEFSQ0hJVkUiICIkVVJMIgplbGlmIGNvbW1hbmQgLXYgY3VybCA+L2Rldi9udWxsIDI+JjE7IHRoZW4KICAgIGN1cmwgLUwgLW8gIiRBUkNISVZFIiAiJFVSTCIKZWxzZQogICAgZWNobyAi0J7RiNC40LHQutCwOiDQvtGC0YHRg9GC0YHRgtCy0YPRjtGCIHdnZXQg0LggY3VybC4iCiAgICBleGl0IDEKZmkKCmlmIFsgJD8gLW5lIDAgXTsgdGhlbgogICAgZWNobyAi0J7RiNC40LHQutCwINGB0LrQsNGH0LjQstCw0L3QuNGPINCw0YDRhdC40LLQsC4iCiAgICBleGl0IDEKZmkKCmVjaG8gIj09PT09INCg0LDRgdC/0LDQutC+0LLQutCwID09PT09IgoKdGFyIC14ZiAiJEFSQ0hJVkUiIHx8IGV4aXQgMQoKY2QgY2xvdWQtbWFpbi9kZWJpYW4xMiB8fCBleGl0IDEKCmVjaG8gIj09PT09INCX0LDQv9GD0YHQuiDRg9GB0YLQsNC90L7QstC60LggPT09PT0iCgpjaG1vZCAreCBpbnN0YWxsLnNoCi4vaW5zdGFsbC5zaA==' | base64 -d > "/home/$LOGIN_USER/run_deb"
+    chown "$LOGIN_USER:$LOGIN_USER" "/home/$LOGIN_USER/run_deb"
+    chmod 0755 "/home/$LOGIN_USER/run_deb"
 
     echo
     echo "========== УСТАНОВКА ЗАВЕРШЕНА =========="
@@ -502,7 +492,7 @@ start_vm()
         -s 1,virtio-net,"$TAP" \
         -s 2,virtio-blk,"$DISK_FILE" \
         -s 3,ahci-cd,"$SEED_ISO" \
-         -s 29,fbuf,tcp=0.0.0.0:5900,w=1024,h=768 \
+        -s 29,fbuf,tcp=0.0.0.0:5900,w=1024,h=768 \
         -s 30,xhci,tablet \
         -l bootrom,"$UEFI_CODE","$UEFI_VARS" \
         -l com1,stdio \
