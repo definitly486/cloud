@@ -106,7 +106,7 @@ if command -v timeout >/dev/null 2>&1; then
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
          feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
            libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
-         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass
+         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas
 else
     log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; apt запускается без ограничения времени"
     run_plain "Обновление индексов apt" apt-get -o Acquire::Retries=2 update
@@ -117,11 +117,15 @@ else
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
          feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
          libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
-         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass
+         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas
 fi
 
 
 usermod -aG audio vcore
+echo "permit persist vcore as root" |  tee /etc/doas.conf
+chown root:root /etc/doas.conf
+chmod 0600 /etc/doas.conf
+
 
 # Настройка сети.
 run_plain "Создание каталога netplan" mkdir -p /etc/netplan
