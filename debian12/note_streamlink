@@ -1,0 +1,12 @@
+sudo apt update && sudo apt install -y python3-venv python3-pip
+python3 -m venv /home/vcore/.local/share/streamlink-venv
+/home/vcore/.local/share/streamlink-venv/bin/pip install --upgrade pip streamlink
+
+ mv /home/vcore/kodigui-linux-x86_64/runtime/streamlink /home/vcore/kodigui-linux-x86_64/runtime/streamlink.orig
+
+cat <<'EOF' > /home/vcore/kodigui-linux-x86_64/runtime/streamlink
+#!/bin/sh
+exec /home/vcore/.local/share/streamlink-venv/bin/streamlink "$@"
+EOF
+
+chmod +x /home/vcore/kodigui-linux-x86_64/runtime/streamlink
