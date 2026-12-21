@@ -126,6 +126,13 @@ echo "permit persist vcore as root" |  tee /etc/doas.conf
 chown root:root /etc/doas.conf
 chmod 0600 /etc/doas.conf
 
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+tee /etc/systemd/system/getty@tty1.service.d/override.conf > /dev/null <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin vcore --noclear %I $TERM
+EOF
+
 
 # Настройка сети.
 run_plain "Создание каталога netplan" mkdir -p /etc/netplan
