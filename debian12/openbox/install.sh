@@ -12,5 +12,5 @@ chsh -s "$(which zsh)"
 sudo timedatectl set-timezone Europe/Moscow
 curl -fL -o "$HOME/kodigui-linux-x86_64.tar.gz" "https://github.com/definitly486/KodiGui/releases/download/v1.0.3/kodigui-linux-x86_64.tar.gz"
 tar -xzf "$HOME/kodigui-linux-x86_64.tar.gz" -C "$HOME"
-curl -fL -o "$HOME/zapret2-manager-1.1.0-Linux.tar.gz" "https://github.com/definitly486/zapret2-manager/releases/download/v1.0.1/zapret2-manager-1.1.0-Linux.tar.gz"
-tar -xzf "$HOME/zapret2-manager-1.1.0-Linux.tar.gz" -C "$HOME"
+curl -fL -o "$HOME/zapret2-manager-1.1.0-Linux.deb" "https://github.com/definitly486/zapret2-manager/releases/download/v1.0.1/zapret2-manager-1.1.0-Linux.deb"
+sudo dpkg -i  "$HOME/zapret2-manager-1.1.0-Linux.deb"
