@@ -3,7 +3,7 @@ set -eu
 
 # === НАСТРОЙКИ ===
 HOST_IP="${1:-192.168.8.104}"
-HOST_USER="${2:-vcore}"
+HOST_USER="${2:-definitly}"
 HOST_ALIAS="freebsd"
 KEY_FILE="$HOME/.ssh/id_ed25519_host"
 SSH_CONFIG="$HOME/.ssh/config"
