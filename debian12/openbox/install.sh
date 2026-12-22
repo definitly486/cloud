@@ -2,6 +2,7 @@
 mkdir -p $HOME/.config
 cp -R openbox $HOME/.config
 cp -R tint2 $HOME/.config
+cp -R icons $HOME/.config
 cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
 cp xxkbrc  $HOME/.xxkbrc
