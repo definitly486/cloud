@@ -5,7 +5,7 @@ set -e
 
 echo "======================================"
 echo " Установка obmenu-generator"
-echo " Debian 13"
+echo " Debian 12"
 echo "======================================"
 
 if [ "$EUID" -ne 0 ]; then
@@ -29,7 +29,7 @@ apt-get install -y \
     openbox \
     x11-utils
 
-echo "Установка Perl-модулей, отсутствующих в Debian 13..."
+echo "Установка Perl-модулей, отсутствующих в Debian 12..."
 cpanm --notest Linux::DesktopFiles Data::Dump
 
 echo "[2/4] Загрузка obmenu-generator..."

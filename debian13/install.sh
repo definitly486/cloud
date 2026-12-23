@@ -46,7 +46,24 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-log "===== Начало настройки Debian ====="
+# Копируем run_deb в домашний каталог пользователя устанавливаемой системы.
+if id vcore >/dev/null 2>&1; then
+    VCORE_HOME=$(getent passwd vcore | cut -d: -f6)
+    SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    if [ -n "$VCORE_HOME" ] && [ -f "$SCRIPT_DIR/run_deb" ]; then
+        if cp "$SCRIPT_DIR/run_deb" "$VCORE_HOME/run_deb"; then
+            chown vcore:vcore "$VCORE_HOME/run_deb"
+            chmod +x "$VCORE_HOME/run_deb"
+            echo "run_deb скопирован в $VCORE_HOME/run_deb"
+        else
+            echo "ОШИБКА: не удалось скопировать run_deb в $VCORE_HOME"
+        fi
+    else
+        echo "ПРЕДУПРЕЖДЕНИЕ: домашний каталог vcore или файл run_deb не найден"
+    fi
+fi
+
+log "===== Начало настройки Debian 12 ====="
 
 # Добавление пользователя в sudo.
 if id vcore >/dev/null 2>&1; then
@@ -55,7 +72,7 @@ else
     log "ПРЕДУПРЕЖДЕНИЕ: пользователь vcore не найден; пропускаю usermod"
 fi
 
-# Настройка зеркала Debian 13.
+# Настройка зеркала Debian 12.
 run_plain "Создание каталога sources.list.d" mkdir -p /etc/apt/sources.list.d
 
 if [ -f /etc/apt/sources.list.d/debian.sources ]; then
@@ -65,9 +82,9 @@ if [ -f /etc/apt/sources.list.d/debian.sources ]; then
 fi
 
 if cat > /etc/apt/sources.list <<'EOF'
-deb https://mirror.truenetwork.ru/debian trixie main contrib non-free non-free-firmware
-deb https://mirror.truenetwork.ru/debian trixie-updates main contrib non-free non-free-firmware
-deb https://mirror.truenetwork.ru/debian-security trixie-security main contrib non-free non-free-firmware
+deb https://mirror.truenetwork.ru/debian bookworm main contrib non-free non-free-firmware
+deb https://mirror.truenetwork.ru/debian bookworm-updates main contrib non-free non-free-firmware
+deb https://mirror.truenetwork.ru/debian-security bookworm-security main contrib non-free non-free-firmware
 EOF
 then
     log "OK: записан /etc/apt/sources.list"
@@ -87,7 +104,9 @@ if command -v timeout >/dev/null 2>&1; then
         pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
         sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-        feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting
+         feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
+           libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
+         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas lm-sensors arp-scan 
 else
     log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; apt запускается без ограничения времени"
     run_plain "Обновление индексов apt" apt-get -o Acquire::Retries=2 update
@@ -96,11 +115,24 @@ else
         pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
         sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
         arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-        feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting
+         feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
+         libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
+         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas lm-sensors arp-scan
 fi
 
 
 usermod -aG audio vcore
+echo "permit persist vcore as root" |  tee /etc/doas.conf
+chown root:root /etc/doas.conf
+chmod 0600 /etc/doas.conf
+
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+tee /etc/systemd/system/getty@tty1.service.d/override.conf > /dev/null <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin vcore --noclear %I $TERM
+EOF
+
 
 # Настройка сети.
 run_plain "Создание каталога netplan" mkdir -p /etc/netplan
