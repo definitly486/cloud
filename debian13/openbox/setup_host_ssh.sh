@@ -5,8 +5,30 @@ set -eu
 HOST_IP="${1:-}"
 HOST_USER="${2:-definitly}"
 HOST_ALIAS="freebsd"
-KEY_FILE="$HOME/.ssh/id_ed25519_host"
-SSH_CONFIG="$HOME/.ssh/config"
+
+# Определяем целевого пользователя (если запущено через sudo — берём SUDO_USER)
+TARGET_USER="${SUDO_USER:-$(id -un)}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
+if [ -z "$TARGET_HOME" ]; then
+    TARGET_HOME="$HOME"
+fi
+TARGET_GROUP="$(id -gn "$TARGET_USER")"
+
+SSH_DIR="$TARGET_HOME/.ssh"
+KEY_FILE="$SSH_DIR/id_ed25519_host"
+SSH_CONFIG="$SSH_DIR/config"
+
+run_as_target() {
+    if [ "$(id -u)" -eq 0 ] && [ "$TARGET_USER" != "root" ]; then
+        if command -v sudo >/dev/null 2>&1; then
+            sudo -u "$TARGET_USER" -H "$@"
+        else
+            su -s /bin/sh "$TARGET_USER" -c '"$@"' -- sh "$@"
+        fi
+    else
+        "$@"
+    fi
+}
 
 if ! command -v ssh >/dev/null 2>&1 || ! command -v ssh-keygen >/dev/null 2>&1; then
     echo "Ошибка: не найден клиент openssh (ssh / ssh-keygen)." >&2
@@ -15,12 +37,13 @@ fi
 
 # Если IP не передан первым аргументом — ищем хост FreeBSD через arp-scan
 if [ -z "$HOST_IP" ]; then
-    if ! command -v /usr/sbin/arp-scan >/dev/null 2>&1; then
+    ARP_SCAN="$(command -v arp-scan || echo /usr/sbin/arp-scan)"
+    if [ ! -x "$ARP_SCAN" ]; then
         echo "Ошибка: IP не указан и утилита arp-scan не найдена." >&2
         exit 1
     fi
     echo "Поиск IP-адреса FreeBSD в локальной сети..."
-    HOST_IP="$(/usr/sbin/arp-scan --localnet 2>/dev/null | awk '/FreeBSD Foundation/ { print $1; exit }')"
+    HOST_IP="$("$ARP_SCAN" --localnet 2>/dev/null | awk '/FreeBSD Foundation/ { print $1; exit }')"
     if [ -z "$HOST_IP" ]; then
         echo "Ошибка: не удалось найти FreeBSD Foundation через arp-scan." >&2
         exit 1
@@ -28,21 +51,23 @@ if [ -z "$HOST_IP" ]; then
     echo "Найден хост FreeBSD: ${HOST_IP}"
 fi
 
-mkdir -p "$HOME/.ssh"
-chmod 700 "$HOME/.ssh"
+mkdir -p "$SSH_DIR"
+chown "$TARGET_USER:$TARGET_GROUP" "$SSH_DIR"
+chmod 700 "$SSH_DIR"
 
 # 1. Создаём ключ, если его ещё нет
 if [ ! -f "$KEY_FILE" ]; then
     echo "Создание ключа $KEY_FILE..."
-    ssh-keygen -t ed25519 -f "$KEY_FILE" -N "" -C "vm-to-host"
+    run_as_target ssh-keygen -t ed25519 -f "$KEY_FILE" -N "" -C "vm-to-host"
 else
     echo "Ключ $KEY_FILE уже существует, используем его."
 fi
+chown "$TARGET_USER:$TARGET_GROUP" "$KEY_FILE" "${KEY_FILE}.pub"
+chmod 600 "$KEY_FILE"
+chmod 644 "${KEY_FILE}.pub"
 
 # 2. Создаём или обновляем блок Host freebsd в ~/.ssh/config (на случай смены DHCP-адреса)
 touch "$SSH_CONFIG"
-chmod 600 "$SSH_CONFIG"
-
 TMP_CONFIG="$(mktemp)"
 awk -v alias="$HOST_ALIAS" '
     $1 == "Host" && $2 == alias { skip = 1; next }
@@ -60,6 +85,7 @@ Host ${HOST_ALIAS}
 EOF
 
 mv "$TMP_CONFIG" "$SSH_CONFIG"
+chown "$TARGET_USER:$TARGET_GROUP" "$SSH_CONFIG"
 chmod 600 "$SSH_CONFIG"
 echo "Алиас ${HOST_ALIAS} настроен на ${HOST_USER}@${HOST_IP} в $SSH_CONFIG."
 
@@ -67,13 +93,12 @@ echo "Алиас ${HOST_ALIAS} настроен на ${HOST_USER}@${HOST_IP} в 
 PUB_KEY="$(cat "${KEY_FILE}.pub")"
 echo "Установка публичного ключа на ${HOST_USER}@${HOST_IP}..."
 
-ssh -o PreferredAuthentications=password,keyboard-interactive \
+run_as_target ssh -o PreferredAuthentications=password,keyboard-interactive \
     -o StrictHostKeyChecking=accept-new \
     "${HOST_USER}@${HOST_IP}" \
     "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && (grep -qxF '${PUB_KEY}' ~/.ssh/authorized_keys || printf '%s\n' '${PUB_KEY}' >> ~/.ssh/authorized_keys)"
 
-# 4. Проверяем вход без пароля
+# 4. Проверяем вход без пароля от имени целевого пользователя
 echo "Проверка подключения без пароля..."
-ssh -o BatchMode=yes "$HOST_ALIAS" "uname -srm"
+run_as_target ssh -o BatchMode=yes "$HOST_ALIAS" "uname -srm"
 echo "Готово: можно подключаться командой 'ssh ${HOST_ALIAS}'."
-
