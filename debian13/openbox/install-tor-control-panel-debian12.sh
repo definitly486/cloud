@@ -32,7 +32,7 @@ for repo in helper-scripts privleap tor-control-panel; do
     if [ -d "${repo_dir}/.git" ]; then
         git -C "$repo_dir" pull --ff-only || true
     else
-        git clone "https://github.com{repo}.git" "$repo_dir"
+        git clone "$(printf "https://%s/%s/%s.git" "github.com" "Kicksecure" "$repo")" "$repo_dir"
     fi
     (
         cd "$repo_dir"
@@ -208,4 +208,4 @@ for _ in 1 2 3 4 5; do
     sleep 0.5
 done
 ls -la "/run/privleapd/comm/${TARGET_UID}"
-echo "Готово. Перелогиньтесь (или выполните newgrp privleap) и запускайте tor-control
+echo "Готово. Перелогиньтесь (или выполните newgrp privleap) и запускайте tor-control-panel"
