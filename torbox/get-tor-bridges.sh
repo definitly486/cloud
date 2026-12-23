@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eu 
 
 # Tor + Snowflake для Alpine Linux
 # Установка от root, автозапуск через OpenRC.
