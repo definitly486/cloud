@@ -38,27 +38,31 @@ run_step() {
   fi
 }
 
-wait_for_apt_locks() {
-  waited=0
+lock_holder_pids() {
   locks="/var/lib/apt/lists/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend /var/cache/apt/archives/lock"
-  while [ "$waited" -lt "$LOCK_TIMEOUT" ]; do
-    busy=0
+  for fd in /proc/[0-9]*/fd/*; do
+    target="$(readlink "$fd" 2>/dev/null)" || continue
     for lf in $locks; do
-      [ -e "$lf" ] || continue
-      if command -v flock >/dev/null 2>&1; then
-        if ! flock -n "$lf" true 2>/dev/null; then
-          busy=1
-          break
-        fi
-      elif command -v fuser >/dev/null 2>&1; then
-        if fuser "$lf" >/dev/null 2>&1; then
-          busy=1
-          break
-        fi
+      if [ "$target" = "$lf" ]; then
+        pid="${fd#/proc/}"
+        pid="${pid%%/*}"
+        printf '%s\n' "$pid"
       fi
     done
-    [ "$busy" -eq 0 ] && return 0
-    [ "$waited" -eq 0 ] && log "Ожидание освобождения APT/dpkg lock (до ${LOCK_TIMEOUT}с)..."
+  done | sort -u
+}
+
+wait_for_apt_locks() {
+  waited=0
+  while [ "$waited" -lt "$LOCK_TIMEOUT" ]; do
+    pids="$(lock_holder_pids)"
+    if [ -z "$pids" ]; then
+      return 0
+    fi
+    if [ "$waited" -eq 0 ]; then
+      pids_line="$(printf '%s' "$pids" | tr '\n' ' ')"
+      log "Ожидание освобождения APT/dpkg lock (PID: ${pids_line}, лимит ${LOCK_TIMEOUT}с)..."
+    fi
     sleep 5
     waited=$((waited + 5))
   done
