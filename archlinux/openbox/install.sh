@@ -1,0 +1,28 @@
+#!/bin/sh
+mkdir -p $HOME/.config
+cp -R openbox $HOME/.config
+cp -R tint2 $HOME/.config
+cp -R icons $HOME/.config
+cp dzenconkyrc $HOME/.dzenconkyrc
+cp screenrc $HOME/.screenrc
+cp xxkbrc  $HOME/.xxkbrc
+cp zshrc   $HOME/.zshrc
+sudo cp dzenconky /usr/bin
+sudo cp screen_check.sh /usr/bin
+chsh -s "$(which zsh)"
+sudo timedatectl set-timezone Europe/Moscow
+
+cat <<'EOF' >> $HOME/.zprofile
+if [[ -z "$DISPLAY" ]] && [[ "${XDG_VTNR:-0}" -eq 1 ]]; then
+    exec startx
+fi
+EOF
+
+curl -fL -o "$HOME/kodigui-linux-x86_64.tar.gz" "https://github.com/definitly486/KodiGui/releases/download/v1.0.3/kodigui-linux-x86_64.tar.gz"
+tar -xzf "$HOME/kodigui-linux-x86_64.tar.gz" -C "$HOME"
+curl -fL -o "$HOME/zapret2-manager-1.1.0-Linux.deb" "https://github.com/definitly486/zapret2-manager/releases/download/v1.0.1/zapret2-manager-1.1.0-Linux.deb"
+sudo dpkg -i  "$HOME/zapret2-manager-1.1.0-Linux.deb"
+sudo ./install_obmenu_generator.sh
+../firefox_enc/install.sh
+
+

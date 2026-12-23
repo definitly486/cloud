@@ -1,169 +1,199 @@
-#!/usr/bin/env bash
-set -Eeuo pipefail
+#!/bin/sh
 
-LOGIN_USER="vcore"
-NET_IFACE="eth0"
-MIRROR="https://mirror.truenetwork.ru/archlinux"
+# Скрипт рассчитан на запуск от root по SSH в Arch Linux.
+# Ошибка отдельной команды не завершает скрипт и не закрывает SSH-сессию.
+# Полный журнал: /var/log/vcore-setup.log
 
-if [[ $EUID -ne 0 ]]; then
-    echo "Запусти скрипт от root."
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Запусти скрипт от root: su -c './install.sh' или sudo ./install.sh"
     exit 1
 fi
 
-if ! id "$LOGIN_USER" >/dev/null 2>&1; then
-    echo "Пользователь $LOGIN_USER не существует."
-    exit 1
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_PATH="$SCRIPT_DIR/$(basename -- "$0")"
+
+# Отсоединяемся от SSH только при обычном запуске.
+if [ "${INSTALL_SH_BACKGROUND:-0}" != "1" ]; then
+    INSTALL_SH_BACKGROUND=1
+    export INSTALL_SH_BACKGROUND
+    nohup sh "$SCRIPT_PATH" "$@" </dev/null >/dev/null 2>&1 &
+    echo "Настройка запущена в фоне. Журнал: /var/log/vcore-setup.log"
+    exit 0
 fi
 
-echo "===== Настройка групп пользователя ====="
+LOG_FILE="/var/log/vcore-setup.log"
+mkdir -p /var/log
+touch "$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/vcore-setup.log"
 
-# В Arch Linux используется группа wheel вместо sudo
-usermod -aG wheel,audio,video,storage "$LOGIN_USER"
+log() {
+    printf '%s %s\n' "$(date '+%F %T' 2>/dev/null)" "$*" >>"$LOG_FILE"
+}
 
-echo "===== Настройка российского зеркала Arch Linux ====="
+run_plain() {
+    description=$1
+    shift
 
-cp -a /etc/pacman.d/mirrorlist \
-    /etc/pacman.d/mirrorlist.backup 2>/dev/null || true
+    log "НАЧАЛО: $description"
+    "$@" >>"$LOG_FILE" 2>&1
+    result=$?
 
-cat > /etc/pacman.d/mirrorlist <<EOF
-Server = ${MIRROR}/\$repo/os/\$arch
+    if [ "$result" -eq 0 ]; then
+        log "OK: $description"
+    else
+        log "ОШИБКА (код $result): $description — продолжаю выполнение"
+    fi
+    return 0
+}
+
+log "===== Начало настройки Arch Linux ====="
+
+# Копируем run_deb в домашний каталог пользователя vcore.
+VCORE_HOME=""
+if id vcore >/dev/null 2>&1; then
+    VCORE_HOME=$(getent passwd vcore | cut -d: -f6)
+    if [ -n "$VCORE_HOME" ] && [ -f "$SCRIPT_DIR/run_deb" ]; then
+        if cp "$SCRIPT_DIR/run_deb" "$VCORE_HOME/run_deb"; then
+            chown vcore:vcore "$VCORE_HOME/run_deb"
+            chmod +x "$VCORE_HOME/run_deb"
+            log "OK: run_deb скопирован в $VCORE_HOME/run_deb"
+        else
+            log "ОШИБКА: не удалось скопировать run_deb в $VCORE_HOME"
+        fi
+    else
+        log "ПРЕДУПРЕЖДЕНИЕ: домашний каталог vcore или файл $SCRIPT_DIR/run_deb не найден"
+    fi
+
+    run_plain "Добавление vcore в группы wheel и audio" usermod -aG wheel,audio vcore
+else
+    log "ПРЕДУПРЕЖДЕНИЕ: пользователь vcore не найден; пропускаю настройку пользователя"
+fi
+
+# Настройка зеркала Arch Linux (mirror.truenetwork.ru).
+run_plain "Создание каталога /etc/pacman.d" mkdir -p /etc/pacman.d
+
+if [ -f /etc/pacman.d/mirrorlist ] && [ ! -f /etc/pacman.d/mirrorlist.bak ]; then
+    run_plain "Резервная копия mirrorlist" \
+        cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak
+fi
+
+if cat > /etc/pacman.d/mirrorlist <<'EOF'
+Server = https://truenetwork.ru
 EOF
-
-pacman -Syy
-
-echo "===== Настройка sudo ====="
-
-mkdir -p /etc/sudoers.d
-
-cat > /etc/sudoers.d/10-wheel <<'EOF'
-%wheel ALL=(ALL:ALL) ALL
-EOF
-
-chmod 440 /etc/sudoers.d/10-wheel
-visudo -cf /etc/sudoers
-
-echo "===== Обновление системы ====="
-
-pacman -Syu --noconfirm
-
-echo "===== Установка программ ====="
-
-pacman -S --needed --noconfirm \
-    jwm \
-    xorg-server \
-    xorg-xinit \
-    xorg-xrandr \
-    xorg-xsetroot \
-    xorg-setxkbmap \
-    git \
-    curl \
-    firefox \
-    firefox-i18n-ru \
-    mousepad \
-    mc \
-    pcmanfm \
-    qemu-system-x86 \
-    qemu-img \
-    jgmenu \
-    alacritty \
-    sudo \
-    pipewire \
-    wireplumber \
-    pipewire-pulse \
-    pasystray \
-    pavucontrol \
-    xarchiver \
-    screen \
-    qt6-webengine \
-    wget		
-
-echo "===== Настройка сети ====="
-
-# Определяем сетевой интерфейс
-NET_IFACE=$(ip -o link show | awk -F': ' '
-    $2 != "lo" {
-        sub(/@.*/, "", $2)
-        print $2
-        exit
-    }
-')
-
-if [ -z "$NET_IFACE" ]; then
-    echo "ОШИБКА: сетевой интерфейс не найден!"
-    exit 1
+then
+    log "OK: записан /etc/pacman.d/mirrorlist"
+else
+    log "ОШИБКА: не удалось записать /etc/pacman.d/mirrorlist"
 fi
 
-echo "Найден интерфейс: $NET_IFACE"
+PACKAGES="base-devel jwm xorg-server xorg-xinit xorg-setxkbmap git curl
+firefox firefox-i18n-ru l3afpad mc pcmanfm qemu-img qemu-system-x86
+jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse
+pipewire-alsa pasystray pavucontrol screen qt6-webengine openbox tint2
+dzen2 feh conky xdg-utils zsh zsh-autosuggestions zsh-syntax-highlighting
+libcap libnetfilter_queue libmnl luajit zlib nftables ipset sshpass lm_sensors"
 
-# Создаём конфигурацию
-mkdir -p /etc/systemd/network
+if command -v timeout >/dev/null 2>&1; then
+    run_plain "Обновление ключей archlinux-keyring (лимит 10 минут)" \
+        timeout 600 pacman -Sy --noconfirm --needed archlinux-keyring
 
-cat > /etc/systemd/network/20-wired.network <<EOF
+    run_plain "Полное обновление системы (лимит 20 минут)" \
+        timeout 1200 pacman -Syu --noconfirm
+
+    # shellcheck disable=SC2086
+    run_plain "Установка графических и сетевых пакетов (лимит 30 минут)" \
+        timeout 1800 pacman -S --noconfirm --needed $PACKAGES
+else
+    log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; pacman запускается без ограничения времени"
+    run_plain "Обновление ключей archlinux-keyring" \
+        pacman -Sy --noconfirm --needed archlinux-keyring
+    run_plain "Полное обновление системы" pacman -Syu --noconfirm
+    # shellcheck disable=SC2086
+    run_plain "Установка пакетов" pacman -S --noconfirm --needed $PACKAGES
+fi
+
+log "ПРИМЕЧАНИЕ: пакеты xxkb, arqiver и zsh-theme-powerlevel9k (или powerlevel10k) ставятся отдельно из AUR"
+
+# Настройка doas.
+if printf 'permit persist vcore as root\n' > /etc/doas.conf; then
+    chown root:root /etc/doas.conf
+    chmod 0600 /etc/doas.conf
+    log "OK: настроен /etc/doas.conf"
+else
+    log "ОШИБКА: не удалось записать /etc/doas.conf"
+fi
+
+# Автовход vcore на tty1.
+run_plain "Создание каталога getty@tty1.service.d" \
+    mkdir -p /etc/systemd/system/getty@tty1.service.d
+
+if cat > /etc/systemd/system/getty@tty1.service.d/override.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin vcore --noclear %I $TERM
+EOF
+then
+    log "OK: записан override.conf для getty@tty1"
+else
+    log "ОШИБКА: не удалось записать override.conf для getty@tty1"
+fi
+
+# Настройка сети через systemd-networkd (без restart/start, чтобы не оборвать SSH).
+run_plain "Создание каталога /etc/systemd/network" mkdir -p /etc/systemd/network
+
+NET_IFACE=$(ip -o link show 2>/dev/null | awk -F': ' '$2 != "lo" { sub(/@.*/, "", $2); print $2; exit }')
+[ -n "$NET_IFACE" ] || NET_IFACE="enp0s10"
+log "Выбран сетевой интерфейс для systemd-networkd: $NET_IFACE"
+
+if cat > /etc/systemd/network/20-wired.network <<EOF
 [Match]
-Name=$NET_IFACE
+Name=${NET_IFACE}
 
 [Network]
 DHCP=yes
-IPv6AcceptRA=yes
 EOF
-
-# Включаем сетевые службы
-systemctl enable systemd-networkd
-systemctl enable systemd-resolved
-
-# Настраиваем DNS
-ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-
-# Запускаем службы
-systemctl restart systemd-resolved
-systemctl restart systemd-networkd
-
-# Ожидаем получения IP
-sleep 5
-
-echo "===== Проверка сети ====="
-ip -br address
-ip route
-
-echo "===== Настройка JWM ====="
-
-USER_HOME="$(getent passwd "$LOGIN_USER" | cut -d: -f6)"
-
-mkdir -p "$USER_HOME"
-
-cat > "$USER_HOME/.xinitrc" <<'EOF'
-#!/bin/sh
-
-setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle"
-
-exec jwm
-EOF
-
-chmod +x "$USER_HOME/.xinitrc"
-
-# Используем пользовательский jwmrc, если он находится
-# в текущем каталоге скрипта.
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-
-if [[ -f "$SCRIPT_DIR/jwmrc" ]]; then
-    cp "$SCRIPT_DIR/jwmrc" "$USER_HOME/.jwmrc"
-elif [[ -f /etc/jwm/system.jwmrc ]]; then
-    cp /etc/jwm/system.jwmrc "$USER_HOME/.jwmrc"
-elif [[ -f /etc/system.jwmrc ]]; then
-    cp /etc/system.jwmrc "$USER_HOME/.jwmrc"
+then
+    log "OK: записан /etc/systemd/network/20-wired.network"
 else
-    echo "Системный jwmrc не найден. JWM будет использовать настройки по умолчанию."
+    log "ОШИБКА: не удалось записать /etc/systemd/network/20-wired.network"
 fi
 
-chown -R "$LOGIN_USER:$LOGIN_USER" "$USER_HOME"
+run_plain "Включение systemd-networkd на автозагрузку" systemctl enable systemd-networkd
+run_plain "Включение systemd-resolved на автозагрузку" systemctl enable systemd-resolved
 
-echo "===== Настройка завершена ====="
-echo "Пользователь: $LOGIN_USER"
-echo "Сеть: $NET_IFACE (DHCP)"
-echo "Зеркало: $MIRROR"
-echo
-echo "Перезагрузи систему:"
-echo "reboot"
-echo
-echo "После входа в систему запускай графическую оболочку командой:"
-echo "startx"
+# Настройка X-сессии (Openbox) и резервного конфига JWM.
+if [ -n "$VCORE_HOME" ] && [ -d "$VCORE_HOME" ]; then
+    if cat > "$VCORE_HOME/.xinitrc" <<'EOF'
+#!/bin/sh
+setxkbmap -layout us,ru -option "grp:alt_shift_toggle,grp_led:scroll" -variant ",winkeys" &
+dzenconky &
+tint2 &
+exec openbox-session
+EOF
+    then
+        run_plain "Назначение владельца .xinitrc" chown vcore:vcore "$VCORE_HOME/.xinitrc"
+        run_plain "Установка прав .xinitrc" chmod +x "$VCORE_HOME/.xinitrc"
+    else
+        log "ОШИБКА: не удалось создать $VCORE_HOME/.xinitrc"
+    fi
+
+    if [ -f "$SCRIPT_DIR/jwmrc" ]; then
+        run_plain "Копирование пользовательского jwmrc" cp "$SCRIPT_DIR/jwmrc" "$VCORE_HOME/.jwmrc"
+        run_plain "Назначение владельца .jwmrc" chown vcore:vcore "$VCORE_HOME/.jwmrc"
+    elif [ -f /etc/system.jwmrc ]; then
+        run_plain "Копирование системного JWM-конфига" cp /etc/system.jwmrc "$VCORE_HOME/.jwmrc"
+        run_plain "Назначение владельца .jwmrc" chown vcore:vcore "$VCORE_HOME/.jwmrc"
+    else
+        log "ПРЕДУПРЕЖДЕНИЕ: ни $SCRIPT_DIR/jwmrc, ни /etc/system.jwmrc не найдены"
+    fi
+else
+    log "ПРЕДУПРЕЖДЕНИЕ: домашний каталог vcore не найден; пропускаю настройку X-сессии"
+fi
+
+if [ -n "${DISPLAY:-}" ] && command -v setxkbmap >/dev/null 2>&1; then
+    run_plain "Настройка раскладки X11" \
+        setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle"
+fi
+
+log "===== Настройка завершена. Проверь сообщения ОШИБКА/ПРЕДУПРЕЖДЕНИЕ выше. ====="
+log "Журнал сохранён: $LOG_FILE"
+exit 0
