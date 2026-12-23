@@ -1,8 +1,25 @@
 #!/bin/sh
 
-# Скрипт рассчитан на запуск от root по SSH.
+# Скрипт рассчитан на запуск от root по SSH на Debian 13 (trixie).
 # Ошибка отдельной команды не завершает скрипт и не закрывает SSH-сессию.
 # Полный журнал: /var/log/vcore-setup.log
+
+NET_IFACE="enp0s10"
+
+PACKAGES="
+jwm xorg git curl firefox-esr-l10n-ru l3afpad mc
+pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty
+sudo pipewire wireplumber pipewire-audio pasystray pavucontrol
+arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2
+feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting
+libcap-dev build-essential libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev
+libnetfilter-queue1 libluajit-5.1-2 nftables ipset sshpass doas lm-sensors arp-scan
+"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Запусти скрипт от root: su -c './install.sh' или sudo ./install.sh"
+    exit 1
+fi
 
 # Отсоединяемся от SSH только при обычном запуске.
 # Повторный запуск внутри nohup не создаёт ещё один фоновый процесс.
@@ -41,29 +58,25 @@ run_plain() {
     return 0
 }
 
-if [ "$(id -u)" -ne 0 ]; then
-    echo "Запусти скрипт от root: su -c './install.sh' или sudo ./install.sh"
-    exit 1
-fi
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 # Копируем run_deb в домашний каталог пользователя устанавливаемой системы.
 if id vcore >/dev/null 2>&1; then
     VCORE_HOME=$(getent passwd vcore | cut -d: -f6)
-    SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
     if [ -n "$VCORE_HOME" ] && [ -f "$SCRIPT_DIR/run_deb" ]; then
         if cp "$SCRIPT_DIR/run_deb" "$VCORE_HOME/run_deb"; then
             chown vcore:vcore "$VCORE_HOME/run_deb"
             chmod +x "$VCORE_HOME/run_deb"
-            echo "run_deb скопирован в $VCORE_HOME/run_deb"
+            log "OK: run_deb скопирован в $VCORE_HOME/run_deb"
         else
-            echo "ОШИБКА: не удалось скопировать run_deb в $VCORE_HOME"
+            log "ОШИБКА: не удалось скопировать run_deb в $VCORE_HOME"
         fi
     else
-        echo "ПРЕДУПРЕЖДЕНИЕ: домашний каталог vcore или файл run_deb не найден"
+        log "ПРЕДУПРЕЖДЕНИЕ: домашний каталог vcore или файл run_deb не найден"
     fi
 fi
 
-log "===== Начало настройки Debian 12 ====="
+log "===== Начало настройки Debian 13 (trixie) ====="
 
 # Добавление пользователя в sudo.
 if id vcore >/dev/null 2>&1; then
@@ -72,24 +85,32 @@ else
     log "ПРЕДУПРЕЖДЕНИЕ: пользователь vcore не найден; пропускаю usermod"
 fi
 
-# Настройка зеркала Debian 12.
+# Настройка зеркала Debian 13 (trixie) в формате deb822.
 run_plain "Создание каталога sources.list.d" mkdir -p /etc/apt/sources.list.d
 
-if [ -f /etc/apt/sources.list.d/debian.sources ]; then
-    run_plain "Отключение debian.sources" \
-        mv /etc/apt/sources.list.d/debian.sources \
-           /etc/apt/sources.list.d/debian.sources.disabled
+if [ -f /etc/apt/sources.list ]; then
+    run_plain "Отключение старого /etc/apt/sources.list" \
+        mv /etc/apt/sources.list /etc/apt/sources.list.disabled
 fi
 
-if cat > /etc/apt/sources.list <<'EOF'
-deb https://mirror.truenetwork.ru/debian bookworm main contrib non-free non-free-firmware
-deb https://mirror.truenetwork.ru/debian bookworm-updates main contrib non-free non-free-firmware
-deb https://mirror.truenetwork.ru/debian-security bookworm-security main contrib non-free non-free-firmware
+if cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+Types: deb
+URIs: https://truenetwork.ru
+Suites: trixie trixie-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://truenetwork.ru
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
 then
-    log "OK: записан /etc/apt/sources.list"
+    log "OK: записан /etc/apt/sources.list.d/debian.sources"
+    run_plain "Очистка кэша apt" apt-get clean
 else
-    log "ОШИБКА: не удалось записать /etc/apt/sources.list"
+    log "ОШИБКА: не удалось записать /etc/apt/sources.list.d/debian.sources"
 fi
 
 # Ограничиваем время ожидания apt, чтобы процесс не зависал бесконечно.
@@ -97,53 +118,52 @@ if command -v timeout >/dev/null 2>&1; then
     run_plain "Обновление индексов apt (лимит 10 минут)" \
         timeout 600 apt-get -o Acquire::Retries=2 update
 
+    # shellcheck disable=SC2086
     run_plain "Установка графических и сетевых пакетов (лимит 30 минут)" \
         timeout 1800 env DEBIAN_FRONTEND=noninteractive apt-get \
-        -o Dpkg::Options::=--force-confold install -y \
-        jwm xorg git curl firefox-esr-l10n-ru l3afpad mc \
-        pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
-        sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
-        arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-         feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
-           libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
-         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas lm-sensors arp-scan 
+        -o Dpkg::Options::=--force-confold install -y $PACKAGES
 else
     log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; apt запускается без ограничения времени"
     run_plain "Обновление индексов apt" apt-get -o Acquire::Retries=2 update
-    run_plain "Установка пакетов" env DEBIAN_FRONTEND=noninteractive apt-get install -y \
-        jwm xorg git curl firefox-esr-l10n-ru l3afpad mc \
-        pcmanfm qemu-utils qemu-system-x86 jgmenu alacritty \
-        sudo pipewire wireplumber pipewire-audio pasystray pavucontrol \
-        arqiver screen libqt6webenginewidgets6 netplan.io openbox tint2 dzen2 \
-         feh conky-all xxkb xdg-utils zsh zsh-theme-powerlevel9k zsh-autosuggestions zsh-syntax-highlighting \
-         libcap-dev   build-essential git libnetfilter-queue-dev libmnl-dev libluajit-5.1-dev zlib1g-dev  \
-         libnetfilter-queue1 libluajit-5.1-2  nftables  ipset  sshpass doas lm-sensors arp-scan
+    # shellcheck disable=SC2086
+    run_plain "Установка пакетов" \
+        env DEBIAN_FRONTEND=noninteractive apt-get install -y $PACKAGES
 fi
 
+if id vcore >/dev/null 2>&1; then
+    run_plain "Добавление vcore в группу audio" usermod -aG audio vcore
+fi
 
-usermod -aG audio vcore
-echo "permit persist vcore as root" |  tee /etc/doas.conf
-chown root:root /etc/doas.conf
-chmod 0600 /etc/doas.conf
+if printf '%s\n' "permit persist vcore as root" > /etc/doas.conf; then
+    run_plain "Назначение владельца /etc/doas.conf" chown root:root /etc/doas.conf
+    run_plain "Установка прав /etc/doas.conf" chmod 0600 /etc/doas.conf
+else
+    log "ОШИБКА: не удалось записать /etc/doas.conf"
+fi
 
-mkdir -p /etc/systemd/system/getty@tty1.service.d
-tee /etc/systemd/system/getty@tty1.service.d/override.conf > /dev/null <<'EOF'
+run_plain "Создание каталога getty@tty1.service.d" \
+    mkdir -p /etc/systemd/system/getty@tty1.service.d
+
+if cat > /etc/systemd/system/getty@tty1.service.d/override.conf <<'EOF'
 [Service]
 ExecStart=
 ExecStart=-/sbin/agetty --autologin vcore --noclear %I $TERM
 EOF
-
+then
+    log "OK: записан override.conf для getty@tty1"
+else
+    log "ОШИБКА: не удалось записать override.conf для getty@tty1"
+fi
 
 # Настройка сети.
 run_plain "Создание каталога netplan" mkdir -p /etc/netplan
 
-# В этой VM сетевой интерфейс называется enp0s1.
-# Проверь имя командой: ip -br link
-if cat > /etc/netplan/50-cloud-init.yaml <<'EOF'
+# Проверь имя сетевого интерфейса командой: ip -br link
+if cat > /etc/netplan/50-cloud-init.yaml <<EOF
 network:
   version: 2
   ethernets:
-    enp0s10:
+    $NET_IFACE:
       dhcp4: true
       dhcp6: true
 EOF
@@ -166,11 +186,11 @@ fi
 # и оборвать SSH. Применить сеть безопаснее отдельно после проверки
 # интерфейса и наличия доступа к консоли VM.
 
-# Настройка JWM.
+# Настройка X-сессии и JWM.
 if [ -d /home/vcore ]; then
     if cat > /home/vcore/.xinitrc <<'EOF'
 #!/bin/sh
-exec setxkbmap -layout us,ru -option "grp:alt_shift_toggle,grp_led:scroll" -variant ",winkeys" &
+setxkbmap -layout us,ru -option "grp:alt_shift_toggle,grp_led:scroll" -variant ",winkeys" &
 dzenconky &
 tint2 &
 exec openbox-session
@@ -188,20 +208,20 @@ EOF
         log "ПРЕДУПРЕЖДЕНИЕ: /etc/jwm/system.jwmrc не найден"
     fi
 
-    # Пользовательский jwmrc копируем только если файл действительно существует.
-    if [ -f ./jwmrc ]; then
-        run_plain "Копирование пользовательского jwmrc" cp ./jwmrc /home/vcore/.jwmrc
+    if [ -f "$SCRIPT_DIR/jwmrc" ]; then
+        run_plain "Копирование пользовательского jwmrc" cp "$SCRIPT_DIR/jwmrc" /home/vcore/.jwmrc
     else
-        log "ПРЕДУПРЕЖДЕНИЕ: файл ./jwmrc не найден; оставляю системный конфиг"
+        log "ПРЕДУПРЕЖДЕНИЕ: файл $SCRIPT_DIR/jwmrc не найден; оставляю системный конфиг"
     fi
 
-    run_plain "Назначение владельца .jwmrc" chown vcore:vcore /home/vcore/.jwmrc
+    if [ -f /home/vcore/.jwmrc ]; then
+        run_plain "Назначение владельца .jwmrc" chown vcore:vcore /home/vcore/.jwmrc
+    fi
 else
     log "ПРЕДУПРЕЖДЕНИЕ: /home/vcore не найден; пропускаю настройку JWM"
 fi
 
-# Настройка раскладки выполняется только при наличии соответствующей
-# графической пользовательской сессии. Из обычного SSH DISPLAY обычно пуст.
+# Настройка раскладки выполняется только при наличии графической сессии.
 case "${XDG_CURRENT_DESKTOP:-}" in
     *GNOME*)
         if command -v gsettings >/dev/null 2>&1; then
@@ -228,9 +248,10 @@ case "${XDG_CURRENT_DESKTOP:-}" in
         fi
         ;;
     *)
-       
+        if [ -n "${DISPLAY:-}" ] && command -v setxkbmap >/dev/null 2>&1; then
+            run_plain "Настройка раскладки X11" \
                 setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle"
-      
+        fi
         ;;
 esac
 
