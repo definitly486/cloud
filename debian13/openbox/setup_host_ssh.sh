@@ -15,12 +15,12 @@ fi
 
 # Если IP не передан первым аргументом — ищем хост FreeBSD через arp-scan
 if [ -z "$HOST_IP" ]; then
-    if ! command -v arp-scan >/dev/null 2>&1; then
+    if ! command -v /usr/sbin/arp-scan >/dev/null 2>&1; then
         echo "Ошибка: IP не указан и утилита arp-scan не найдена." >&2
         exit 1
     fi
     echo "Поиск IP-адреса FreeBSD в локальной сети..."
-    HOST_IP="$(arp-scan --localnet 2>/dev/null | awk '/FreeBSD Foundation/ { print $1; exit }')"
+    HOST_IP="$(/usr/sbin/arp-scan --localnet 2>/dev/null | awk '/FreeBSD Foundation/ { print $1; exit }')"
     if [ -z "$HOST_IP" ]; then
         echo "Ошибка: не удалось найти FreeBSD Foundation через arp-scan." >&2
         exit 1
