@@ -11,7 +11,8 @@ sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
 chsh -s "$(which zsh)"
 sudo timedatectl set-timezone Europe/Moscow
-
+git clone https://github.com/bhilburn/powerlevel9k.git ~/.local/share/powerlevel9k
+echo 'source ~/.local/share/powerlevel9k/powerlevel9k.zsh-theme' >> ~/.zshrc
 cat <<'EOF' >> $HOME/.zprofile
 if [[ -z "$DISPLAY" ]] && [[ "${XDG_VTNR:-0}" -eq 1 ]]; then
     exec startx
