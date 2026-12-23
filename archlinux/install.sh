@@ -77,7 +77,11 @@ if [ -f /etc/pacman.d/mirrorlist ] && [ ! -f /etc/pacman.d/mirrorlist.bak ]; the
 fi
 
 if cat > /etc/pacman.d/mirrorlist <<'EOF'
-Server = https://truenetwork.ru
+# Основное зеркало TrueNetwork
+Server = https://mirror.truenetwork.ru/archlinux/$repo/os/$arch
+
+# Резервное официальное географическое зеркало Arch Linux
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
 EOF
 then
     log "OK: записан /etc/pacman.d/mirrorlist"
