@@ -6,7 +6,7 @@ USER_HOME="/home/${TARGET_USER}"
 NET_IFACE="${NET_IFACE:-enp0s10}"
 LOG_FILE="/var/log/vcore-setup.log"
 LOCK_TIMEOUT=300
-MIRROR="http://truenetwork.ru"
+MIRROR="http://mirror.truenetwork.ru"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Запусти скрипт от root." >&2
