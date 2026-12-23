@@ -20,8 +20,8 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # IP-адрес интерфейса torbox в локальной сети.
-LAN_IP="192.168.8.109"
-SOCKS_PORT="19050"
+LAN_IP="192.168.8.106"
+SOCKS_PORT="9050"
 
 TOR_USER="tor"
 BASE="/var/lib/tor-snowflake"
