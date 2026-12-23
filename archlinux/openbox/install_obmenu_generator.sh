@@ -23,7 +23,7 @@ pacman -S --noconfirm --needed \
     perl \
     cpanminus \
     base-devel \
-    gtk3-perl \
+    perl-gtk3 \
     perl-file-desktopentry \
     perl-file-basedir \
     perl-list-moreutils \
@@ -33,7 +33,7 @@ pacman -S --noconfirm --needed \
     xorg-xprop
 
 echo "Установка Perl-модуля Linux::DesktopFiles..."
-cpanm --notest Linux::DesktopFiles
+/usr/bin/vendor_perl/cpanm --notest Linux::DesktopFiles
 
 echo "[2/4] Загрузка obmenu-generator..."
 
