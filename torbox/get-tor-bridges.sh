@@ -22,7 +22,7 @@ SERVICE="/etc/init.d/tor-snowflake"
 
 echo "=== Установка зависимостей ==="
 apk update
-apk add tor git go ca-certificates
+apk add tor git go ca-certificates su-exec
 
 update-ca-certificates
 
@@ -78,7 +78,7 @@ chown root:root "$TORRC"
 chmod 644 "$TORRC"
 
 echo "=== Проверка конфигурации Tor ==="
-/usr/bin/tor --verify-config -f "$TORRC"
+su-exec tor:tor /usr/bin/tor --verify-config -f "$TORRC"
 
 echo "=== Создание службы OpenRC ==="
 cat > "$SERVICE" <<'EOF'
