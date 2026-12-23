@@ -211,8 +211,8 @@ ClientTransportPlugin snowflake exec $PLUGIN_DIR/snowflake-client
 
 DataDirectory "$BASE/data"
 
-SocksPort 127.0.0.1:19050
-SocksPort 192.168.8.109:19050
+SocksPort 127.0.0.1:9050
+SocksPort 192.168.8.106:9050
 
 SafeLogging 1
 RunAsDaemon 0
