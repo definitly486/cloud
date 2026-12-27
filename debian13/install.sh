@@ -1,6 +1,12 @@
 #!/bin/sh
 set -u
 
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Ошибка: этот скрипт нужно запускать только от root (например: sudo $0 или doas $0)." >&2
+    exit 1
+fi
+
+
 TARGET_USER="vcore"
 USER_HOME="/home/${TARGET_USER}"
 NET_IFACE="${NET_IFACE:-enp0s10}"
