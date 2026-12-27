@@ -128,7 +128,7 @@ run_step "Установка графических и сетевых пакет
   zsh-autosuggestions zsh-syntax-highlighting \
   libcap-dev build-essential libnetfilter-queue-dev libmnl-dev \
   libluajit-5.1-dev zlib1g-dev libnetfilter-queue1 libluajit-5.1-2 \
-  nftables ipset sshpass doas lm-sensors arp-scan
+  nftables ipset sshpass doas lm-sensors arp-scan cmake gnupg
 
 run_step "Добавление ${TARGET_USER} в группу audio" usermod -aG audio "$TARGET_USER"
 
