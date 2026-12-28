@@ -25,5 +25,6 @@ curl -fL -o "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst" "https://github.c
 sudo pacman -U  "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
+./install_tor-snowflake-manager.sh
 
 
