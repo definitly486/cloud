@@ -175,7 +175,7 @@ gui_stop(){
 }
 install_images(){
  local vendor_default
- vendor_default="https://sourceforge.net/projects/waydroid/files/images/vendor/waydroid_x86_64/lineage-20.0-${VERSION}-MAINLINE-waydroid_x86_64-vendor.zip/download"
+ vendor_default="http://192.168.8.45/lineage-20.0-20261022-MAINLINE-waydroid_x86_64-vendor.zip"
  VENDOR_URL="${VENDOR_URL:-$vendor_default}"
  mkdir -p "$CACHE" "$IMG_DIR"
  download "$SYSTEM_URL" "$CACHE/system.zip"
