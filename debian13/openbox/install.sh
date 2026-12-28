@@ -1,4 +1,11 @@
 #!/bin/sh
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Предупреждение: не запускайте этот скрипт от root." >&2
+    exit 1
+fi
+
+
 mkdir -p $HOME/.config
 cp -R openbox $HOME/.config
 cp -R tint2 $HOME/.config
