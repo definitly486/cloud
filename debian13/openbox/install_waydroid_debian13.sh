@@ -17,6 +17,8 @@ cat <<'EOF'
 
  install    Установка и инициализация (по умолчанию)
  reinstall  Повторная инициализация образов
+ gui        Запуск Android через Weston в X11 (без sudo)
+ gui-stop   Закрыть Weston (без sudo)
  start      Запуск контейнера
  stop       Остановка контейнера
  restart    Перезапуск контейнера
@@ -62,7 +64,7 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
  fi
  apt-get update
- DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl unzip kmod
+ DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl unzip kmod weston xwayland
  DEBIAN_FRONTEND=noninteractive apt-get install -y -t trixie-backports waydroid
 }
 
@@ -100,6 +102,77 @@ extract_image(){
  [[ -s $dest ]] || die "$name пустой"
 }
 
+setup_launcher(){
+ local desktop_dir=/usr/local/share/applications
+ mkdir -p "$desktop_dir"
+ cat > "$desktop_dir/waydroid-weston.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Waydroid (Weston)
+Comment=Android через Weston в X11
+Exec=/usr/local/bin/waydroid-weston-launch
+Icon=waydroid
+Terminal=false
+Categories=System;Emulator;
+EOF
+ install -m 0755 "$0" /usr/local/bin/waydroid-debian13-manager
+ cat > /usr/local/bin/waydroid-weston-launch <<'EOF'
+#!/usr/bin/env bash
+exec /usr/local/bin/waydroid-debian13-manager gui
+EOF
+ chmod 0755 /usr/local/bin/waydroid-weston-launch
+}
+gui(){
+ [[ $EUID -ne 0 ]] || die "GUI запускай от обычного пользователя, без sudo."
+ [[ -n ${DISPLAY:-} ]] || die "Переменная DISPLAY не задана. Войди в X11."
+ command -v weston >/dev/null || die "Weston не установлен."
+ command -v waydroid >/dev/null || die "Waydroid не установлен."
+ local runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+ [[ -d $runtime ]] || die "Не найден XDG_RUNTIME_DIR: $runtime"
+ export XDG_RUNTIME_DIR="$runtime"
+ local socket="waydroid-weston"
+ local pidfile="$runtime/waydroid-weston.pid"
+ if [[ -S $runtime/$socket ]]; then
+   warn "Сокет Weston уже существует: $runtime/$socket"
+   exit 1
+ fi
+ weston --backend=x11-backend.so --socket="$socket" --width=1024 --height=768 --idle-time=0 &
+ local pid=$!
+ echo "$pid" > "$pidfile"
+ trap 'kill "$pid" 2>/dev/null || true; rm -f "$pidfile"' EXIT INT TERM
+ local i
+ for ((i=0;i<60;i++)); do
+   kill -0 "$pid" 2>/dev/null || die "Weston завершился. Проверь журнал запуска."
+   [[ -S $runtime/$socket ]] && break
+   sleep 0.25
+ done
+ [[ -S $runtime/$socket ]] || die "Weston не создал Wayland-сокет."
+ export WAYLAND_DISPLAY="$socket"
+ waydroid session start &
+ local session_pid=$!
+ # Ждём именно готовности сессии, а не фиксированную задержку.
+ for ((i=0;i<120;i++)); do
+   if waydroid status 2>/dev/null | grep -Eq 'Session:[[:space:]]*RUNNING'; then break; fi
+   kill -0 "$session_pid" 2>/dev/null || warn "Процесс запуска сессии завершился; проверяем состояние."
+   sleep 1
+ done
+ waydroid status 2>/dev/null | grep -Eq 'Session:[[:space:]]*RUNNING' || die "Waydroid не запустился. Проверь waydroid log."
+ waydroid show-full-ui
+ wait "$pid"
+}
+gui_stop(){
+ local pidfile="${XDG_RUNTIME_DIR:-/run/user/$UID}/waydroid-weston.pid"
+ [[ -f $pidfile ]] || die "PID Weston не найден."
+ local pid
+ read -r pid < "$pidfile"
+ [[ $pid =~ ^[0-9]+$ ]] || die "Некорректный PID."
+ if [[ -r /proc/$pid/cmdline ]] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'weston.*waydroid-weston'; then
+   kill "$pid"
+   rm -f "$pidfile"
+ else
+   die "Процесс Weston не найден."
+ fi
+}
 install_images(){
  local vendor_default
  vendor_default="https://sourceforge.net/projects/waydroid/files/images/vendor/waydroid_x86_64/lineage-20.0-${VERSION}-MAINLINE-waydroid_x86_64-vendor.zip/download"
@@ -127,6 +200,8 @@ main(){
  local cmd=${1:-install}
  case "$cmd" in
  help|-h|--help) usage; return;;
+ gui) gui;;
+ gui-stop) gui_stop;;
  install|reinstall)
    check_root; check_os
    if [[ $cmd == install ]]; then packages; fi
@@ -135,7 +210,7 @@ main(){
    binder
    if [[ -n ${WAYLAND_DISPLAY:-} ]]; then info "Обнаружена сессия Wayland."; else warn "Для GUI войди в графическую сессию Wayland."; fi
    install_images
-   printf '\nЗапуск от обычного пользователя:\n  waydroid session start\n  waydroid show-full-ui\n'
+   printf '\nЗапуск от обычного пользователя:\n  ./install_waydroid_debian13.sh gui\n'
    ;;
  start|stop|restart) check_root; systemctl "$cmd" waydroid-container.service;;
  status) waydroid status; systemctl --no-pager status waydroid-container.service;;
@@ -144,3 +219,4 @@ main(){
  esac
 }
 main "$@"
+
