@@ -167,7 +167,9 @@ fi
 cat >"${USER_HOME}/.xinitrc" <<'EOF'
 #!/bin/sh
 setxkbmap -layout us,ru -option grp:alt_shift_toggle &
-exec jwm
+tint2 &
+dzenconky &
+exec openbox-session
 EOF
 run_step "Назначение владельца .xinitrc" chown "${TARGET_USER}:${TARGET_USER}" "${USER_HOME}/.xinitrc"
 run_step "Установка прав .xinitrc" chmod 0755 "${USER_HOME}/.xinitrc"
