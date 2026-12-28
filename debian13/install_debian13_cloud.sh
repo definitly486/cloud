@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # Debian 13 Cloud VM for FreeBSD bhyve
-# Usage: doas ./install_debian13_cloud.sh create|start|stop|restart|status
+# Usage: doas ./install_debian13_cloud.sh create|start|stop|restart|status|delete|install
 #
 # Existing image files are reused. The SHA512SUMS manifest is refreshed from
 # Debian's origin server, but the large QCOW2 image is downloaded only if absent.
@@ -548,17 +548,85 @@ delete_vm()
     echo "Файлы виртуальной машины удалены."
 }
 
+install_remote()
+{
+    # Run on the FreeBSD host; no bhyve tools or root privileges required.
+    for cmd in arp-scan ssh scp sshpass awk; do
+        need_command "$cmd"
+    done
+
+    script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    printf "Путь к локальному run_deb [%s/run_deb]: " "$script_dir"
+    IFS= read -r run_file
+    run_file=${run_file:-"$script_dir/run_deb"}
+    [ -f "$run_file" ] && [ -r "$run_file" ] || die "Файл не найден или недоступен: $run_file"
+
+    echo "Сканирование локальной сети..."
+    if ! scan_result=$(arp-scan --localnet); then
+        die "arp-scan --localnet не выполнен. Проверьте сетевой интерфейс по умолчанию и его IPv4."
+    fi
+    echo "$scan_result"
+
+    candidates=$(printf '%s\n' "$scan_result" | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $1}')
+    [ -n "$candidates" ] || die "ARP-устройства не найдены."
+    echo "Найденные адреса:"
+    printf '%s\n' "$candidates" | awk '{print NR ") " $0}'
+    echo "ARP не определяет ОС. Выберите IP машины с Linux."
+
+    while :; do
+        printf "Номер из списка или IPv4-адрес: "
+        IFS= read -r choice
+        case "$choice" in
+            *[!0-9.]*|'') echo "Некорректный ввод."; continue ;;
+            *.*) target_ip=$choice ;;
+            *) target_ip=$(printf '%s\n' "$candidates" | awk -v n="$choice" 'NR==n {print; exit}') ;;
+        esac
+        printf '%s\n' "$candidates" | grep -Fxq "$target_ip" && break
+        echo "Адрес отсутствует в результатах сканирования."
+    done
+
+    printf "SSH пользователь [%s]: " "$LOGIN_USER"
+    IFS= read -r remote_user
+    remote_user=${remote_user:-$LOGIN_USER}
+    case "$remote_user" in
+        ''|*[!a-zA-Z0-9_.-]*) die "Некорректное имя пользователя." ;;
+    esac
+    target="$remote_user@$target_ip"
+
+    # Password for the cloud-init account; sshpass reads it from the environment.
+    SSHPASS="639639"
+    export SSHPASS
+    echo "Проверка Linux и домашнего каталога через SSH: $target"
+    sshpass -e ssh -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$target" \
+        'test -d "$HOME" && test -w "$HOME" && test "$(uname -s)" = Linux' ||
+        die "SSH недоступен, домашний каталог не записывается или машина не Linux."
+
+    echo "Копирование run_deb в домашний каталог $remote_user..."
+    remote_tmp="run_deb.upload.$$"
+    sshpass -e scp -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$run_file" "$target:$remote_tmp" ||
+        die "Не удалось скопировать run_deb."
+
+    echo "Установка прав и запуск ~/run_deb..."
+    sshpass -e ssh -t -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$target" "set -e; cd \"\$HOME\"; mv -f '$remote_tmp' run_deb; chmod +x run_deb; exec ./run_deb" ||
+        die "run_deb завершился с ошибкой (временный файл мог остаться в домашнем каталоге)."
+    unset SSHPASS
+    echo "run_deb успешно завершён."
+}
+
 usage()
 {
-    echo "Usage: doas $0 {create|start|stop|restart|status|delete}"
+    echo "Usage: doas $0 {create|start|stop|restart|status|delete|install}"
 }
 
 main()
 {
+    command="${1:-}"
+    if [ "$command" = install ]; then
+        install_remote
+        return
+    fi
     need_root "$@"
     check_tools
-
-    command="${1:-}"
     case "$command" in
         create)  create_vm ;;
         start)   start_vm ;;
