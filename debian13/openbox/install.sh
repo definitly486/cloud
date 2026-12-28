@@ -22,7 +22,7 @@ sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
 chsh -s "$(which zsh)"
 sudo timedatectl set-timezone Europe/Moscow
-
+sudo cp yt-download.sh /usr/bin/yt-download
 cat <<'EOF' >> $HOME/.zprofile
 if [[ -z "$DISPLAY" ]] && [[ "${XDG_VTNR:-0}" -eq 1 ]]; then
     exec startx
@@ -36,5 +36,6 @@ sudo dpkg -i  "$HOME/zapret2-manager-1.1.0-Linux.deb"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
 ./install_tor-snowflake-manager.sh
+sudo ./setup_host_ssh.sh
 
 
