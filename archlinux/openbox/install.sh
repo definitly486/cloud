@@ -7,6 +7,10 @@ cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
 cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
+
+mkdir -p $HOME/.local/bin 
+curl -fL -o "$HOME/.local/bin/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux"
+chmod +x $HOME/.local/bin/yt-dlp
 sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
 chsh -s "$(which zsh)"
