@@ -35,5 +35,6 @@ curl -fL -o "$HOME/zapret2-manager-1.1.0-Linux.deb" "https://github.com/definitl
 sudo dpkg -i  "$HOME/zapret2-manager-1.1.0-Linux.deb"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
+../install_tor-snowflake-manager.sh
 
 
