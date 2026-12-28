@@ -1,5 +1,10 @@
 #!/bin/sh
 
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Предупреждение: не запускайте этот скрипт от root." >&2
+    exit 1
+fi
+
 URL="https://github.com/definitly486/cloud/archive/main.tar.gz"
 ARCHIVE="main.tar.gz"
 
@@ -28,4 +33,4 @@ cd cloud-main/debian13 || exit 1
 echo "===== Запуск установки ====="
 
 chmod +x install.sh
-./install.sh
+sudo ./install.sh
