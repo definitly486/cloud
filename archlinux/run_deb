@@ -1,5 +1,10 @@
 #!/bin/sh
 
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Предупреждение: не запускайте этот скрипт от root." >&2
+    exit 1
+fi
+
 URL="https://github.com/definitly486/cloud/archive/main.tar.gz"
 ARCHIVE="main.tar.gz"
 
@@ -21,11 +26,11 @@ fi
 
 echo "===== Распаковка ====="
 
-tar -xf "$ARCHIVE" || exit 1
+tar -xf "$ARCHIVE" --strip-components=1 --wildcards '*/archlinux'   || exit 1
 
-cd cloud-main/debian12 || exit 1
+cd archlinux || exit 1
 
 echo "===== Запуск установки ====="
 
 chmod +x install.sh
-./install.sh
+sudo ./install.sh
