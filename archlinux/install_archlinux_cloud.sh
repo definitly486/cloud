@@ -691,26 +691,165 @@ delete_vm()
     echo "Файлы виртуальной машины удалены."
 }
 
+install_remote()
+{
+    # Run on the FreeBSD host; no bhyve tools or root privileges required.
+    # Drop local root before SSH/SCP, so known_hosts belongs to the invoking user.
+    if [ "$(id -u)" -eq 0 ]; then
+        local_user=${DOAS_USER:-${SUDO_USER:-}}
+        [ -n "$local_user" ] || die "Запускайте install обычным пользователем: ./install_debian13_cloud.sh install"
+        local_uid=$(id -u "$local_user" 2>/dev/null) || die "Не найден локальный пользователь $local_user"
+        [ "$local_uid" -ne 0 ] || die "SSH нельзя запускать от root в режиме install."
+        need_command su
+        script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+        script_path="$script_dir/$(basename -- "$0")"
+        # Quote arbitrary script paths for the shell invoked by su.
+        quoted_path=$(printf '%s\n' "$script_path" | sed "s/'/'\\\\''/g")
+        exec su -l "$local_user" -c "'$quoted_path' install"
+    fi
+
+    for cmd in arp-scan ssh scp sshpass ssh-keygen ssh-keyscan awk doas mktemp; do
+        need_command "$cmd"
+    done
+
+    script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    printf "Путь к локальному run_deb [%s/run_deb]: " "$script_dir"
+    IFS= read -r run_file
+    run_file=${run_file:-"$script_dir/run_deb"}
+    [ -f "$run_file" ] && [ -r "$run_file" ] || die "Файл не найден или недоступен: $run_file"
+
+    echo "Сканирование локальной сети..."
+    if ! scan_result=$(doas arp-scan --localnet); then
+        die "arp-scan --localnet не выполнен. Проверьте права doas, сетевой интерфейс по умолчанию и его IPv4."
+    fi
+    echo "$scan_result"
+
+    candidates=$(printf '%s\n' "$scan_result" | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $1}')
+    [ -n "$candidates" ] || die "ARP-устройства не найдены."
+    echo "Найденные адреса:"
+    printf '%s\n' "$candidates" | awk '{print NR ") " $0}'
+    echo "ARP не определяет ОС. Выберите IP машины с Linux."
+
+    while :; do
+        printf "Номер из списка или IPv4-адрес: "
+        IFS= read -r choice
+        case "$choice" in
+            *[!0-9.]*|'') echo "Некорректный ввод."; continue ;;
+            *.*) target_ip=$choice ;;
+            *) target_ip=$(printf '%s\n' "$candidates" | awk -v n="$choice" 'NR==n {print; exit}') ;;
+        esac
+        printf '%s\n' "$candidates" | grep -Fxq "$target_ip" && break
+        echo "Адрес отсутствует в результатах сканирования."
+    done
+
+    remote_user=$LOGIN_USER
+    echo "SSH пользователь на Linux: $remote_user"
+    case "$remote_user" in
+        ''|*[!a-zA-Z0-9_.-]*) die "Некорректное имя пользователя." ;;
+    esac
+    target="$remote_user@$target_ip"
+
+    # Password for the cloud-init account; sshpass reads it from the environment.
+    SSHPASS="639639"
+    export SSHPASS
+    # Capture the first SSH result. Only the specific changed-host-key error
+    # permits a recovery attempt; authentication and network failures stay fatal.
+    ssh_log=$(mktemp -t run_deb_ssh) || die "Не удалось создать временный файл."
+    key_file=$(mktemp -t run_deb_key) || { rm -f "$ssh_log"; die "Не удалось создать временный файл."; }
+    SSH_HOST_CHECK=accept-new
+    check_remote()
+    {
+        sshpass -e ssh -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking="$SSH_HOST_CHECK" \
+            -o PreferredAuthentications=password,keyboard-interactive \
+            -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$target" \
+            'test -d "$HOME" && test -w "$HOME" && test "$(uname -s)" = Linux' \
+            >"$ssh_log" 2>&1
+    }
+
+    echo "Проверка Linux и домашнего каталога через SSH: $target"
+    if ! check_remote; then
+        cat "$ssh_log" >&2
+        if grep -q "REMOTE HOST IDENTIFICATION HAS CHANGED" "$ssh_log"; then
+            echo "SSH-ключ для $target изменился."
+            echo "Получение нового ED25519 ключа (без передачи пароля)..."
+            if ! ssh-keyscan -T 10 -t ed25519 "$target_ip" >"$key_file" || [ ! -s "$key_file" ]; then
+                rm -f "$ssh_log" "$key_file"
+                die "Не удалось получить новый SSH-ключ."
+            fi
+            echo "Новый отпечаток:"
+            ssh-keygen -lf "$key_file" -E sha256
+            echo "Сверьте отпечаток с консолью Debian:"
+            echo "  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
+            printf "Ключ совпадает? Удалить старый и доверять новому? [y/N]: "
+            IFS= read -r confirm
+            case "$confirm" in
+                y|Y|yes|YES) ;;
+                *) rm -f "$ssh_log" "$key_file"; die "Замена SSH-ключа отменена." ;;
+            esac
+            # Remove only this selected IP from the current user's known_hosts.
+            if ! ssh-keygen -R "$target_ip"; then
+                rm -f "$ssh_log" "$key_file"
+                die "Не удалось удалить старый SSH-ключ."
+            fi
+            # Pin exactly the key whose fingerprint was confirmed; do not
+            # fetch another key automatically during the password connection.
+            mkdir -p "$HOME/.ssh"
+            chmod 700 "$HOME/.ssh"
+            if ! cat "$key_file" >> "$HOME/.ssh/known_hosts"; then
+                rm -f "$ssh_log" "$key_file"
+                die "Не удалось записать подтверждённый ключ."
+            fi
+            chmod 600 "$HOME/.ssh/known_hosts"
+            SSH_HOST_CHECK=yes
+            echo "Старый ключ удалён, подтверждённый ключ сохранён."
+            if ! check_remote; then
+                cat "$ssh_log" >&2
+                rm -f "$ssh_log" "$key_file"
+                die "Повторная SSH-проверка не удалась."
+            fi
+        else
+            rm -f "$ssh_log" "$key_file"
+            die "SSH недоступен, пароль неверный или машина не Linux."
+        fi
+    fi
+    cat "$ssh_log"
+    rm -f "$ssh_log" "$key_file"
+
+    echo "Копирование run_deb в домашний каталог $remote_user..."
+    remote_tmp="run_deb.upload.$$"
+    sshpass -e scp -o StrictHostKeyChecking=yes -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$run_file" "$target:$remote_tmp" ||
+        die "Не удалось скопировать run_deb."
+
+    echo "Установка прав и запуск ~/run_deb..."
+    sshpass -e ssh -t -o StrictHostKeyChecking=yes -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$target" "set -e; cd \"\$HOME\"; mv -f '$remote_tmp' run_deb; chmod +x run_deb; exec ./run_deb" ||
+        die "run_deb завершился с ошибкой (временный файл мог остаться в домашнем каталоге)."
+    unset SSHPASS
+    echo "run_deb успешно завершён."
+}
+
 usage()
 {
-    echo "Usage: doas $0 {create|reset-password|start|stop|restart|status|delete}"
+    echo "Usage: doas $0 {create|reset-password|start|stop|restart|status|delete|install}"
 }
 
 main()
 {
+    command="${1:-}"
+    if [ "$command" = install ]; then
+        install_remote
+        return
+    fi
     need_root "$@"
     check_tools
-
-    command="${1:-}"
     case "$command" in
-        create)         create_vm ;;
-        reset-password) reset_password_seed ;;
-        start)          start_vm ;;
-        stop)           stop_vm ;;
-        restart)        stop_vm; start_vm ;;
-        status)         status_vm ;;
-        delete)         delete_vm ;;
-        *)              usage; exit 2 ;;
+        create)  create_vm ;;
+        start)   start_vm ;;
+        stop)    stop_vm ;;
+        restart) stop_vm; start_vm ;;
+        status)  status_vm ;;
+        delete)  delete_vm ;;
+        *)       usage; exit 2 ;;
     esac
 }
 
