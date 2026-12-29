@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 
-FIREFOX_URL="https://mozilla.org"
+FIREFOX_URL="https://ftp.mozilla.org/pub/firefox/nightly/latest-mozilla-central/firefox-164.0a1.en-US.linux-x86_64.deb"
 
 UBO_ID="uBlock0@raymondhill.net"
-UBO_URL="https://mozilla.org"
+UBO_URL="https://addons.mozilla.org/firefox/downloads/file/5456990/ublock_origin-1.78.2.xpi"
 
 FOXY_ID="foxyproxy@eric.h.jung"
 FOXY_URL="https://addons.mozilla.org/firefox/downloads/file/5384785/foxyproxy_standard-9.10.xpi"
