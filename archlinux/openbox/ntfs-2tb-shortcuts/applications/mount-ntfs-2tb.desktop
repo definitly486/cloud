@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Mount NTFS 2TB
+Comment=Mount the NTFS 2TB drive
+Exec=sudo /usr/bin/mount-ntfs-2TB
+Icon=/home/vcore/.local/share/icons/ntfs-2tb-mount.png
+Terminal=true
+Categories=System;Utility;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Unmount 2TB
+Comment=Unmount /home/vcore/2TB
+Exec=sudo umount /home/vcore/2TB
+Icon=/home/vcore/.local/share/icons/ntfs-2tb-unmount.png
+Terminal=true
+Categories=System;Utility;
