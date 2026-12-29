@@ -14,6 +14,8 @@ cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
 cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
+mkdir -p $HOME/.gnupg
+cp gpg-agent.conf $HOME/.gnupg
 mkdir -p $HOME/.local/share/applications/
 cp gpg-decrypt.desktop $HOME/.local/share/applications/
 mkdir -p $HOME/.local/bin
