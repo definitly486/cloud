@@ -844,6 +844,7 @@ main()
     check_tools
     case "$command" in
         create)  create_vm ;;
+         reset-password) reset_password_seed ;;
         start)   start_vm ;;
         stop)    stop_vm ;;
         restart) stop_vm; start_vm ;;
