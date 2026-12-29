@@ -95,26 +95,75 @@ jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse
 pipewire-alsa pasystray pavucontrol screen qt6-webengine openbox tint2
 dzen2 feh conky xdg-utils zsh zsh-autosuggestions zsh-syntax-highlighting
 libcap libnetfilter_queue libmnl luajit zlib nftables ipset sshpass lm_sensors wget less arp-scan
-mpv yt-dlp"
+mpv yt-dlp pipewire-jack noto-fonts"
 
+
+
+
+
+TIMEOUT_BIN=""
 if command -v timeout >/dev/null 2>&1; then
-    run_plain "Обновление ключей archlinux-keyring (лимит 10 минут)" \
-        timeout 600 pacman -Sy --noconfirm --needed archlinux-keyring
-
-    run_plain "Полное обновление системы (лимит 20 минут)" \
-        timeout 1200 pacman -Syu --noconfirm
-
-    # shellcheck disable=SC2086
-    run_plain "Установка графических и сетевых пакетов (лимит 30 минут)" \
-        timeout 1800 pacman -S --noconfirm --needed $PACKAGES
+    TIMEOUT_BIN="timeout"
 else
     log "ПРЕДУПРЕЖДЕНИЕ: timeout не найден; pacman запускается без ограничения времени"
-    run_plain "Обновление ключей archlinux-keyring" \
-        pacman -Sy --noconfirm --needed archlinux-keyring
-    run_plain "Полное обновление системы" pacman -Syu --noconfirm
-    # shellcheck disable=SC2086
-    run_plain "Установка пакетов" pacman -S --noconfirm --needed $PACKAGES
 fi
+
+KEYRING_READY=1
+if [ ! -f /etc/pacman.d/gnupg/pubring.gpg ]; then
+    log "НАЧАЛО: Инициализация pacman-key (лимит 5 минут)"
+    if ${TIMEOUT_BIN:+$TIMEOUT_BIN 300} pacman-key --init >>"$LOG_FILE" 2>&1; then
+        log "OK: Инициализация pacman-key (лимит 5 минут)"
+    else
+        log "ОШИБКА (код $?): Инициализация pacman-key (лимит 5 минут)"
+        KEYRING_READY=0
+    fi
+
+    if [ "$KEYRING_READY" -eq 1 ]; then
+        log "НАЧАЛО: Заполнение ключей archlinux (лимит 5 минут)"
+        if ${TIMEOUT_BIN:+$TIMEOUT_BIN 300} pacman-key --populate archlinux >>"$LOG_FILE" 2>&1; then
+            log "OK: Заполнение ключей archlinux (лимит 5 минут)"
+        else
+            log "ОШИБКА (код $?): Заполнение ключей archlinux (лимит 5 минут)"
+            KEYRING_READY=0
+        fi
+    fi
+fi
+
+KEYRING_UPDATED=0
+if [ "$KEYRING_READY" -eq 1 ]; then
+    log "НАЧАЛО: Обновление ключей archlinux-keyring (лимит 10 минут)"
+    if ${TIMEOUT_BIN:+$TIMEOUT_BIN 600} pacman -Sy --noconfirm --needed archlinux-keyring >>"$LOG_FILE" 2>&1; then
+        log "OK: Обновление ключей archlinux-keyring (лимит 10 минут)"
+        KEYRING_UPDATED=1
+    else
+        log "ОШИБКА (код $?): Обновление ключей archlinux-keyring (лимит 10 минут)"
+    fi
+fi
+
+SYSTEM_UPDATED=0
+if [ "$KEYRING_UPDATED" -eq 1 ]; then
+    log "НАЧАЛО: Полное обновление системы (лимит 20 минут)"
+    if ${TIMEOUT_BIN:+$TIMEOUT_BIN 1200} pacman -Syu --noconfirm >>"$LOG_FILE" 2>&1; then
+        log "OK: Полное обновление системы (лимит 20 минут)"
+        SYSTEM_UPDATED=1
+    else
+        log "ОШИБКА (код $?): Полное обновление системы (лимит 20 минут)"
+    fi
+fi
+
+if [ "$SYSTEM_UPDATED" -eq 1 ]; then
+    log "НАЧАЛО: Установка графических и сетевых пакетов (лимит 30 минут)"
+    # shellcheck disable=SC2086
+    if ${TIMEOUT_BIN:+$TIMEOUT_BIN 1800} pacman -S --noconfirm --needed $PACKAGES >>"$LOG_FILE" 2>&1; then
+        log "OK: Установка графических и сетевых пакетов (лимит 30 минут)"
+    else
+        log "ОШИБКА (код $?): Установка графических и сетевых пакетов (лимит 30 минут)"
+    fi
+else
+    log "ОШИБКА: установка пакетов пропущена из-за сбоя ключей или обновления системы"
+fi
+
+
 
 log "ПРИМЕЧАНИЕ: пакеты xxkb, arqiver и zsh-theme-powerlevel9k (или powerlevel10k) ставятся отдельно из AUR"
 
