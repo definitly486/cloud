@@ -1,0 +1,7 @@
+#!/bin/sh
+exec 2>>/tmp/gpg-decrypt.log
+echo "--- $(date) arg: $1 ---" >&2
+export DISPLAY="${DISPLAY:-:0}"
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+gpg-connect-agent updatestartuptty /bye >&2
+exec /usr/bin/gpg --yes -o "${1%.gpg}" -d "$1"
