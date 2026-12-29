@@ -8,3 +8,9 @@ source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 typeset -U path PATH
 path=("$HOME/.local/bin" $path)
 export PATH
+
+set_window_title() {
+  print -Pn "\e]2;%~\a"
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd set_window_title
