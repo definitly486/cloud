@@ -16,6 +16,8 @@ cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
 mkdir -p $HOME/.local/share/applications/
 cp gpg-decrypt.desktop $HOME/.local/share/applications/
+mkdir -p $HOME/.local/bin
+cp gpg-decrypt-gui $HOME/.local/bin
 update-desktop-database $HOME/.local/share/applications  
 mkdir -p $HOME/.local/bin 
 curl -fL -o "$HOME/.local/bin/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux"
