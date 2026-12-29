@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Расшифровать GPG
-Exec=sh -c 'gpg -o "${1%.gpg}" -d "$1"' _ %f
+Exec=/home/vcore/.local/bin/gpg-decrypt-gui %f
 Terminal=false
 MimeType=application/pgp-encrypted;application/octet-stream;
