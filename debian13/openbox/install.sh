@@ -24,6 +24,8 @@ update-desktop-database $HOME/.local/share/applications
 mkdir -p $HOME/.local/bin 
 curl -fL -o "$HOME/.local/bin/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux"
 chmod +x $HOME/.local/bin/yt-dlp
+mkdir -p $HOME/2TB
+sudo cp mount-ntfs-2TB.sh /usr/bin
 sudo mkdir -p /usr/share/file-manager/actions
 sudo cp openinterminal.desktop /usr/share/file-manager/actions
 sudo cp screen_pcmanfm.sh /usr/bin
