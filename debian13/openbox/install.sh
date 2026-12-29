@@ -49,5 +49,6 @@ sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
 ./install_tor-snowflake-manager.sh
 sudo ./setup_host_ssh.sh
+../ntfs-2tb-shortcuts/install.sh
 
 
