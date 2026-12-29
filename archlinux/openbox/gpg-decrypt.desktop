@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Расшифровать GPG
+Exec=/home/vcore/.local/bin/gpg-decrypt-gui %f
+Terminal=false
+MimeType=application/pgp-encrypted;application/octet-stream;

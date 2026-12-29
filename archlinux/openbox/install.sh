@@ -13,16 +13,27 @@ cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
 cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
-
+mkdir -p $HOME/.gnupg
+cp gpg-agent.conf $HOME/.gnupg
+mkdir -p $HOME/.local/share/applications/
+cp gpg-decrypt.desktop $HOME/.local/share/applications/
+mkdir -p $HOME/.local/bin
+cp gpg-decrypt-gui $HOME/.local/bin
+chmod +x $HOME/.local/bin/gpg-decrypt-gui
+update-desktop-database $HOME/.local/share/applications  
 mkdir -p $HOME/.local/bin 
 curl -fL -o "$HOME/.local/bin/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux"
 chmod +x $HOME/.local/bin/yt-dlp
+mkdir -p $HOME/2TB
+sudo cp mount-ntfs-2TB.sh /usr/bin/mount-ntfs-2TB
+sudo mkdir -p /usr/share/file-manager/actions
+sudo cp openinterminal.desktop /usr/share/file-manager/actions
+sudo cp screen_pcmanfm.sh /usr/bin
 sudo cp dzenconky /usr/bin
 sudo cp screen_check.sh /usr/bin
 chsh -s "$(which zsh)"
 sudo timedatectl set-timezone Europe/Moscow
-git clone https://github.com/bhilburn/powerlevel9k.git ~/.local/share/powerlevel9k
-echo 'source ~/.local/share/powerlevel9k/powerlevel9k.zsh-theme' >> ~/.zshrc
+sudo cp yt-download.sh /usr/bin/yt-download
 cat <<'EOF' >> $HOME/.zprofile
 if [[ -z "$DISPLAY" ]] && [[ "${XDG_VTNR:-0}" -eq 1 ]]; then
     exec startx
@@ -36,5 +47,6 @@ sudo pacman -U  "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
 ./install_tor-snowflake-manager.sh
-
+sudo ./setup_host_ssh.sh
+./ntfs-2tb-shortcuts/install.sh
 
