@@ -26,9 +26,9 @@ fi
 
 echo "===== Распаковка ====="
 
-tar -xf "$ARCHIVE" || exit 1
+tar -xf "$ARCHIVE" --strip-components=1 --wildcards '*/debian13'   || exit 1
 
-cd cloud-main/debian13 || exit 1
+cd debian13 || exit 1
 
 echo "===== Запуск установки ====="
 
