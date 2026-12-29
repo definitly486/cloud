@@ -4,7 +4,7 @@ set -eu
 SHARE_TAG="sharename"
 SUBDIR="ntfs-2TB"
 TARGET="/home/vcore/2TB"
-PROTO_VERSION="9p2000.u"
+PROTO_VERSION="9p2000.L"
 TMP_MNT=""
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -34,7 +34,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 mkdir -p "$TARGET"
-mount -t 9p -o "trans=virtio,version=${PROTO_VERSION}" "$SHARE_TAG" "$TMP_MNT"
+mount -t 9p -o "trans=virtio,version=${PROTO_VERSION}",access=user,cache=none  "$SHARE_TAG" "$TMP_MNT"
 
 if [ ! -d "${TMP_MNT}/${SUBDIR}" ]; then
     echo "Ошибка: каталог '${SUBDIR}' не найден внутри ресурса '${SHARE_TAG}'." >&2
