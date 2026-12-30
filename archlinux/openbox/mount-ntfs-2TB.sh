@@ -7,15 +7,32 @@ TARGET="/home/vcore/2TB"
 PROTO_VERSION="9p2000.L"
 TMP_MNT=""
 
+# Проверка прав root
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Ошибка: запустите скрипт от root (например, sudo $0)" >&2
+    echo "Ошибка: запустите скрипт от root." >&2
     exit 1
 fi
 
+# Проверка уже смонтированного каталога
 if mountpoint -q "$TARGET"; then
-    echo "$TARGET уже смонтирован."
+    USER_NAME="${SUDO_USER:-vcore}"
+    USER_ID="$(id -u "$USER_NAME")"
+    DISPLAY_VALUE="$(ps -u "$USER_NAME" -o environ= 2>/dev/null | tr '\n' '\0' | tr '\0' '\n' | grep '^DISPLAY=' | head -n 1 | cut -d= -f2-)"
+
+    if [ -n "$DISPLAY_VALUE" ]; then
+        sudo -u "$USER_NAME" env DISPLAY="$DISPLAY_VALUE" \
+            zenity --warning \
+            --title="Диск уже смонтирован" \
+            --width=380 \
+            --text="Каталог /home/vcore/2TB уже смонтирован.\n\nПовторное монтирование не требуется."
+    else
+        echo "Предупреждение: $TARGET уже смонтирован."
+    fi
+
     exit 0
 fi
+
+# Далее оставь существующий код монтирования
 
 # Подгружаем модули 9p, если они собраны не в ядре, а модулями
 modprobe 9pnet_virtio 2>/dev/null || true

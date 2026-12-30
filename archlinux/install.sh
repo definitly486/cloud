@@ -91,7 +91,7 @@ fi
 
 PACKAGES="base-devel jwm xorg-server xorg-xinit xorg-setxkbmap git curl neatvnc
 firefox firefox-i18n-ru l3afpad mc pcmanfm qemu-img qemu-system-x86 tigervnc 
-jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse weston
+jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse weston zenity
 pipewire-alsa pasystray pavucontrol screen qt6-webengine openbox tint2 htop
 dzen2 feh conky xdg-utils zsh zsh-autosuggestions zsh-syntax-highlighting
 libcap libnetfilter_queue libmnl luajit zlib nftables ipset sshpass lm_sensors wget less arp-scan
