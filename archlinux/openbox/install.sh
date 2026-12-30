@@ -49,6 +49,8 @@ curl -fL -o "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"               "https://g
 sudo pacman -U --noconfirm "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"
 curl -fL -o "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"               "https://github.com/definitly486/KodiGui/releases/download/arch/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
 sudo pacman -U --noconfirm "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
+curl -fL -o "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"               "https://github.com/definitly486/cloud/releases/download/powerlevel10k/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
+sudo pacman -U --noconfirm "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
 ./install_tor-snowflake-manager.sh
