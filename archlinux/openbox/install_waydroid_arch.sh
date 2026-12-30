@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 SYSTEM_URL="${SYSTEM_URL:-http://192.168.8.45/lineage-20.0-20260927-GAPPS-waydroid_x86_64-system.zip}"
-VENDOR_URL="${VENDOR_URL:-http://192.168.8.45/lineage-20.0-20260927-MAINLINE-waydroid_x86_64-vendor.zip}"
+VENDOR_URL="${VENDOR_URL:-http://192.168.8.45/lineage-20.0-20261022-MAINLINE-waydroid_x86_64-vendor.zip}"
 
 IMG_DIR=/etc/waydroid-extra/images
 CACHE=/var/cache/waydroid-installer
