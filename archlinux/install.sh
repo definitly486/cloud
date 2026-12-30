@@ -95,7 +95,7 @@ jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse
 pipewire-alsa pasystray pavucontrol screen qt6-webengine openbox tint2
 dzen2 feh conky xdg-utils zsh zsh-autosuggestions zsh-syntax-highlighting
 libcap libnetfilter_queue libmnl luajit zlib nftables ipset sshpass lm_sensors wget less arp-scan
-mpv yt-dlp pipewire-jack noto-fonts"
+mpv yt-dlp pipewire-jack noto-fonts xterm lxqt-archiver  pinentry gtk3 ex-vi-compat "
 
 
 

@@ -13,6 +13,7 @@ cp dzenconkyrc $HOME/.dzenconkyrc
 cp screenrc $HOME/.screenrc
 cp xxkbrc  $HOME/.xxkbrc
 cp zshrc   $HOME/.zshrc
+cp p10k.zsh   $HOME/.p10k.zsh
 mkdir -p $HOME/.gnupg
 cp gpg-agent.conf $HOME/.gnupg
 mkdir -p $HOME/.local/share/applications/

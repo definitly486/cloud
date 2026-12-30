@@ -14,3 +14,4 @@ set_window_title() {
 }
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd set_window_title
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
