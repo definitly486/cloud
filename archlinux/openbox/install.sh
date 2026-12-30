@@ -26,6 +26,7 @@ mkdir -p $HOME/.local/bin
 curl -fL -o "$HOME/.local/bin/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux"
 chmod +x $HOME/.local/bin/yt-dlp
 mkdir -p $HOME/2TB
+sudo cp pacman.conf /etc
 sudo cp mount-ntfs-2TB.sh /usr/bin/mount-ntfs-2TB
 sudo mkdir -p /usr/share/file-manager/actions
 sudo cp openinterminal.desktop /usr/share/file-manager/actions
@@ -41,14 +42,18 @@ if [[ -z "$DISPLAY" ]] && [[ "${XDG_VTNR:-0}" -eq 1 ]]; then
 fi
 EOF
 
-curl -fL -o "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst" "https://github.com/definitly486/zapret2-manager/releases/download/v1.0.1/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
-sudo pacman -U --noconfirm "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
-curl -fL -o "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"               "https://github.com/definitly486/cloud/releases/download/yay-bin/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"
-sudo pacman -U --noconfirm "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"
-curl -fL -o "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"               "https://github.com/definitly486/KodiGui/releases/download/arch/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
-sudo pacman -U --noconfirm "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
-curl -fL -o "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"               "https://github.com/definitly486/cloud/releases/download/powerlevel10k/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
-sudo pacman -U --noconfirm "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
+sudo pacman -Syu
+sudo pacman -S --noconfirm --needed  zapret2-manager yay-bin kodigui zsh-theme-powerlevel10k
+
+
+#curl -fL -o "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst" "https://github.com/definitly486/zapret2-manager/releases/download/v1.0.1/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
+#sudo pacman -U --noconfirm "$HOME/zapret2-manager-1.0.0-1-x86_64.pkg.tar.zst"
+#curl -fL -o "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"               "https://github.com/definitly486/cloud/releases/download/yay-bin/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"
+#sudo pacman -U --noconfirm "$HOME/yay-bin-13.1.1-1-x86_64.pkg.tar.zst"
+#curl -fL -o "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"               "https://github.com/definitly486/KodiGui/releases/download/arch/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
+#sudo pacman -U --noconfirm "$HOME/kodigui-1.0.0-2-x86_64.pkg.tar.zst"
+#curl -fL -o "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"               "https://github.com/definitly486/cloud/releases/download/powerlevel10k/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
+#sudo pacman -U --noconfirm "$HOME/zsh-theme-powerlevel10k-1.1.21.0-1-x86_64.pkg.tar.zst"
 sudo ./install_obmenu_generator.sh
 ../firefox_enc/install.sh
 ./install_tor-snowflake-manager.sh
