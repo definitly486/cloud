@@ -16,17 +16,21 @@ fi
 # Проверка уже смонтированного каталога
 if mountpoint -q "$TARGET"; then
     USER_NAME="${SUDO_USER:-vcore}"
-    USER_ID="$(id -u "$USER_NAME")"
-    DISPLAY_VALUE="$(ps -u "$USER_NAME" -o environ= 2>/dev/null | tr '\n' '\0' | tr '\0' '\n' | grep '^DISPLAY=' | head -n 1 | cut -d= -f2-)"
 
-    if [ -n "$DISPLAY_VALUE" ]; then
-        sudo -u "$USER_NAME" env DISPLAY="$DISPLAY_VALUE" \
+    if [ -n "${SUDO_USER:-}" ]; then
+        sudo -u "$USER_NAME" env \
+            DISPLAY="${DISPLAY:-:0}" \
+            XAUTHORITY="${XAUTHORITY:-/home/$USER_NAME/.Xauthority}" \
+            DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
             zenity --warning \
             --title="Диск уже смонтирован" \
-            --width=380 \
-            --text="Каталог /home/vcore/2TB уже смонтирован.\n\nПовторное монтирование не требуется."
+            --width=400 \
+            --text="⚠ Каталог /home/vcore/2TB уже смонтирован.\n\nПовторное монтирование не требуется."
     else
-        echo "Предупреждение: $TARGET уже смонтирован."
+        zenity --warning \
+            --title="Диск уже смонтирован" \
+            --width=400 \
+            --text="Каталог /home/vcore/2TB уже смонтирован."
     fi
 
     exit 0
