@@ -89,8 +89,8 @@ else
     log "ОШИБКА: не удалось записать /etc/pacman.d/mirrorlist"
 fi
 
-PACKAGES="base-devel jwm xorg-server xorg-xinit xorg-setxkbmap git curl
-firefox firefox-i18n-ru l3afpad mc pcmanfm qemu-img qemu-system-x86
+PACKAGES="base-devel jwm xorg-server xorg-xinit xorg-setxkbmap git curl neatvnc
+firefox firefox-i18n-ru l3afpad mc pcmanfm qemu-img qemu-system-x86 tigervnc 
 jgmenu alacritty sudo opendoas pipewire wireplumber pipewire-pulse weston
 pipewire-alsa pasystray pavucontrol screen qt6-webengine openbox tint2 htop
 dzen2 feh conky xdg-utils zsh zsh-autosuggestions zsh-syntax-highlighting
