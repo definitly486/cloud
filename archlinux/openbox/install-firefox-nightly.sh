@@ -48,8 +48,7 @@ fi
 echo "[1/4] Скачивание Firefox Nightly (.deb)..."
 download_file "$FIREFOX_URL" "$DEB_FILE"
 
-echo "[2/4] Проверка целостности .deb-архива..."
-dpkg-deb --info "$DEB_FILE" >/dev/null
+
 
 echo "[3/4] Установка Firefox Nightly через apt install..."
 cd "$TMP_DIR"
