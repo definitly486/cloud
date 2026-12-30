@@ -225,9 +225,12 @@ gui(){
  info "Запуск Weston..."
 
  weston \
-   --backend=x11-backend.so \
+   --backend=vnc \
+   --address=127.0.0.1 \
+   --port=5900 \
+   --disable-transport-layer-security \
    --socket="$socket" \
-   --width=1024 \
+   --width=1280 \
    --height=768 \
    --idle-time=0 &
 
